@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sdlc-agents:schema:findings:v1",
+  "title": "SDLC findings",
+  "description": "Findings written by one agent or tool run, stored in .sdlc/findings/<agent>.json. This folder is git-ignored: open findings are vulnerability details.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "generated_at", "producer", "findings"],
+  "$defs": {
+    "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "severity", "confidence", "title", "location", "evidence", "source", "status"],
+      "properties": {
+        "id": {
+          "description": "Stable fingerprint: domain prefix + 12 hex characters",
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]*-F-[0-9a-f]{12}$"
+        },
+        "control": {
+          "type": "string",
+          "pattern": "^(CORE|ARCH|APPSEC|TEST|CICD|IAC|CLOUD|NET|HARD|QA|REL|SRE|AI|GRC)-[0-9]{3}$"
+        },
+        "severity": { "$ref": "#/$defs/severity" },
+        "confidence": { "enum": ["high", "medium", "low"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "location": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path"],
+          "properties": {
+            "path": { "type": "string", "minLength": 1 },
+            "line": { "type": "integer", "minimum": 1 },
+            "end_line": { "type": "integer", "minimum": 1 },
+            "resource": { "type": "string", "description": "Non-file target, e.g. a cloud resource ARN or a URL" }
+          }
+        },
+        "evidence": {
+          "description": "Why this is a finding. Never contains secret values or copied code snippets.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "impact": { "type": "string", "maxLength": 1000 },
+        "remediation": { "type": "string", "maxLength": 2000 },
+        "references": { "type": "array", "items": { "type": "string" } },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "name"],
+          "properties": {
+            "type": { "enum": ["tool", "agent"] },
+            "name": { "type": "string", "minLength": 1 },
+            "rule_id": { "type": "string" },
+            "version": { "type": "string" }
+          }
+        },
+        "status": { "enum": ["open", "fixed", "accepted-risk", "false-positive"] },
+        "first_seen": { "type": "string", "format": "date" }
+      }
+    }
+  },
+  "properties": {
+    "schema": { "const": "sdlc-findings/v1" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string" }
+      }
+    },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } }
+  }
+}

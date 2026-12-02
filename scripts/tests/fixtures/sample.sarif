@@ -1,0 +1,100 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "semgrep",
+          "semanticVersion": "1.99.0",
+          "rules": [
+            {
+              "id": "javascript.express.security.audit.express-sqli",
+              "shortDescription": { "text": "SQL query built from user input" },
+              "fullDescription": { "text": "User input flows into a raw SQL query." },
+              "help": { "text": "Use parameterised queries." },
+              "helpUri": "https://example.invalid/rules/express-sqli",
+              "properties": {
+                "precision": "high",
+                "security-severity": "8.1",
+                "tags": ["CWE-89: Improper Neutralization of Special Elements used in an SQL Command", "security"]
+              }
+            },
+            {
+              "id": "generic.style.todo",
+              "shortDescription": { "text": "TODO comment" },
+              "defaultConfiguration": { "level": "note" }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "javascript.express.security.audit.express-sqli",
+          "level": "error",
+          "message": { "text": "Untrusted req.query.id reaches pool.query" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "src/routes/users.ts" },
+                "region": { "startLine": 42, "endLine": 44, "snippet": { "text": "pool.query('SELECT * FROM users WHERE id=' + req.query.id)" } }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "javascript.express.security.audit.express-sqli",
+          "level": "error",
+          "message": { "text": "Untrusted req.query.id reaches pool.query" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "src/routes/users.ts" },
+                "region": { "startLine": 42 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "generic.style.todo",
+          "message": { "text": "TODO left in code" },
+          "locations": [
+            { "physicalLocation": { "artifactLocation": { "uri": "./src/app.ts" }, "region": { "startLine": 7 } } }
+          ]
+        },
+        {
+          "ruleId": "generic.style.todo",
+          "message": { "text": "Suppressed TODO" },
+          "suppressions": [{ "kind": "inSource" }],
+          "locations": [
+            { "physicalLocation": { "artifactLocation": { "uri": "src/app.ts" }, "region": { "startLine": 9 } } }
+          ]
+        }
+      ]
+    },
+    {
+      "tool": {
+        "driver": {
+          "name": "gitleaks",
+          "rules": [
+            { "id": "generic-api-key", "shortDescription": { "text": "Generic API Key" } }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "generic-api-key",
+          "message": { "text": "generic-api-key has detected secret for file config/settings.ts." },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "file:///workspace/app/config/settings.ts" },
+                "region": { "startLine": 3, "snippet": { "text": "FAKE-SNIPPET-VALUE-MUST-NOT-LEAK" } }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Convert SARIF scanner output to SDLC findings. Rename to <plugin>-findings in a real plugin.
+# On PATH while the plugin is enabled; CLAUDE_PLUGIN_ROOT is not set in Bash-tool commands,
+# so the script locates its sibling scripts/ folder from its own path.
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 2
+exec python3 "$here/../scripts/sarif_to_findings.py" "$@"

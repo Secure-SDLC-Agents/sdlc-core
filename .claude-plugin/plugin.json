@@ -1,0 +1,20 @@
+{
+  "name": "example",
+  "displayName": "SDLC Agents: example",
+  "version": "0.1.0",
+  "description": "Template for SDLC Agents plugins. Replace with the agent's mission in one sentence.",
+  "author": {
+    "name": "SDLC Agents maintainers"
+  },
+  "homepage": "https://github.com/Secure-SDLC-Agents/sdlc-example",
+  "repository": "https://github.com/Secure-SDLC-Agents/sdlc-example",
+  "license": "Apache-2.0",
+  "keywords": [
+    "sdlc",
+    "devsecops",
+    "template"
+  ],
+  "network": {
+    "hosts": []
+  }
+}
