@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Check that the vendored schemas are identical to sdlc-hub at the commit in schemas/SOURCE.
 
+Every *.json file in the schemas folder must be listed in SOURCE, so none escapes the comparison.
+
 Usage:
   check_vendored.py [--source schemas/SOURCE] [--hub-dir PATH]
 
@@ -38,8 +40,18 @@ def fetch_from_github(commit, name):
         return response.read()
 
 
+def unlisted(schema_dir, files):
+    """Return the names of *.json files in schema_dir that SOURCE does not list."""
+    listed = set(files)
+    return sorted(path.name for path in schema_dir.glob("*.json") if path.name not in listed)
+
+
 def compare(schema_dir, commit, files, fetch):
-    """Return a list of problem strings; empty when every file matches."""
+    """Return a list of problem strings; empty when every file matches.
+
+    A schema file that SOURCE does not list is a problem too: it would never be
+    compared with the hub, so it could drift without CI noticing.
+    """
     problems = []
     for name in files:
         local = schema_dir / name
@@ -53,6 +65,8 @@ def compare(schema_dir, commit, files, fetch):
             continue
         if local.read_bytes() != upstream:
             problems.append(f"{name}: differs from sdlc-hub at {commit[:12]}")
+    for name in unlisted(schema_dir, files):
+        problems.append(f"{name}: not listed in SOURCE; vendor it from sdlc-hub and list it, or remove it")
     return problems
 
 

@@ -57,6 +57,16 @@ class CompareTest(unittest.TestCase):
         problems = check_vendored.compare(self.dir, COMMIT, ["a.schema.json"], broken)
         self.assertIn("cannot read", problems[0])
 
+    def test_unlisted_schema_fails(self):
+        (self.dir / "extra.schema.json").write_bytes(b"{}\n")
+        problems = check_vendored.compare(self.dir, COMMIT, ["a.schema.json"], lambda c, n: b'{"a": 1}\n')
+        self.assertEqual(len(problems), 1)
+        self.assertIn("extra.schema.json: not listed in SOURCE", problems[0])
+
+    def test_non_json_files_are_ignored(self):
+        (self.dir / "SOURCE").write_text(f"hub_commit: {COMMIT}\n", encoding="utf-8")
+        self.assertEqual(check_vendored.unlisted(self.dir, ["a.schema.json"]), [])
+
 
 class RepositoryTest(unittest.TestCase):
     """The real SOURCE file in this repository must be well formed."""
@@ -67,6 +77,7 @@ class RepositoryTest(unittest.TestCase):
         self.assertEqual(len(commit), 40)
         for name in files:
             self.assertTrue((source.parent / name).is_file(), name)
+        self.assertEqual(check_vendored.unlisted(source.parent, files), [])
 
 
 if __name__ == "__main__":
