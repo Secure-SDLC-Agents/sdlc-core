@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sdlc-agents:schema:state:v1",
+  "title": "SDLC state",
+  "description": "Lifecycle state of an application, stored in .sdlc/state.yaml: current phase, gate results, approvals and pinned agent versions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "current_phase", "phases"],
+  "$defs": {
+    "phase_name": {
+      "enum": ["inception", "requirements", "design", "implementation", "build", "infrastructure", "verification", "release", "operate"]
+    },
+    "phase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["not-started", "in-progress", "gate-failed", "approved", "not-applicable"] },
+        "approved_by": { "type": "string", "minLength": 1 },
+        "date": { "type": "string", "format": "date" },
+        "gate_report": { "type": "string", "description": "Path to the gate report in docs/sdlc/reports/" },
+        "evidence": { "type": "array", "items": { "type": "string" } },
+        "reason": { "type": "string", "description": "Required when the phase is not applicable" },
+        "notes": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "approved" } } },
+          "then": { "required": ["approved_by", "date", "evidence"] }
+        },
+        {
+          "if": { "properties": { "status": { "const": "not-applicable" } } },
+          "then": { "required": ["reason"] }
+        }
+      ]
+    }
+  },
+  "properties": {
+    "schema": { "const": "sdlc-state/v1" },
+    "current_phase": { "$ref": "#/$defs/phase_name" },
+    "phases": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/phase_name" },
+      "additionalProperties": { "$ref": "#/$defs/phase" }
+    },
+    "versions": {
+      "type": "object",
+      "description": "Agent plugin and guardrail versions this app is pinned to",
+      "additionalProperties": { "type": "string" }
+    }
+  }
+}

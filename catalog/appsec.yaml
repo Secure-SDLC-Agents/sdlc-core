@@ -1,0 +1,37 @@
+# Control catalog: APPSEC domain (baseline controls hosted by sdlc-core until sdlc-appsec ships)
+schema: sdlc-catalog/v1
+domain: APPSEC
+version: 0.1.0
+controls:
+  - id: APPSEC-020
+    title: No secrets in source code, history, images or CI logs
+    description: A leaked credential gives an attacker direct access, and removing it from history does not revoke it.
+    phase: implementation
+    level: baseline
+    refs: ["ASVS-5.0:V13", CWE-798, "SSDF:PS.1"]
+    verified_by:
+      tools: [gitleaks]
+    enforced_in: ["hook:secret-scan-on-write", "ci:secrets"]
+    evidence: [docs/sdlc/reports/appsec/]
+
+  - id: APPSEC-030
+    title: Static analysis on every pull request with no open critical or high result
+    description: Catches common vulnerability patterns before review, while the change is still small.
+    phase: implementation
+    level: baseline
+    refs: ["SSDF:PW.7"]
+    verified_by:
+      tools: [semgrep]
+    enforced_in: ["ci:sast"]
+    evidence: [docs/sdlc/reports/appsec/]
+
+  - id: APPSEC-040
+    title: Dependencies scanned on every pull request and kept up to date automatically
+    description: Most application code is third-party; known-vulnerable versions are a common way in.
+    phase: implementation
+    level: baseline
+    refs: ["SSDF:PW.4", "SSDF:RV.1", CWE-1395, "OWASP-Top10-2025:A03"]
+    verified_by:
+      tools: [osv-scanner, package-manager-audit]
+    enforced_in: ["ci:sca"]
+    evidence: [docs/sdlc/reports/appsec/]

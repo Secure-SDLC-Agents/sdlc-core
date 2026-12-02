@@ -15,6 +15,7 @@ env:
   CLAUDE_CODE_VERSION: "2.1.334"
   GITLEAKS_IMAGE: "ghcr.io/gitleaks/gitleaks:v8.30.1"
   ACTIONLINT_IMAGE: "rhysd/actionlint:1.7.12"
+  CHECK_JSONSCHEMA_VERSION: "0.40.0"
 
 jobs:
   validate:
@@ -35,6 +36,12 @@ jobs:
         run: npm install --global "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" # zizmor: ignore[adhoc-packages]
       - name: Validate manifest, agents, skills and commands
         run: claude plugin validate --strict .
+      - name: Validate the control catalog against its schema
+        run: pipx run --spec "check-jsonschema==${CHECK_JSONSCHEMA_VERSION}" check-jsonschema --schemafile schemas/catalog.schema.json catalog/*.yaml
+      - name: Control IDs are unique and documented
+        run: python3 scripts/check_catalog.py
+      - name: Vendored schemas match sdlc-hub
+        run: python3 scripts/check_vendored.py
 
   scripts:
     name: Helper script tests

@@ -1,4 +1,8 @@
 # Vendored from sdlc-hub/schemas. CI compares these files with the hub commit below.
-hub_commit: unreleased
+hub_commit: 716ddbfe417cea845e2e7b2aadc26a6d22ce46f4
 files:
+  - catalog.schema.json
+  - exceptions.schema.json
   - findings.schema.json
+  - profile.schema.json
+  - state.schema.json

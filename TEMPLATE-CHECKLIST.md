@@ -2,29 +2,31 @@
 
 Work through this list in a new repository created from the template, then delete this file in the same PR.
 
+`sdlc-core` works through it over several PRs (scaffold and catalog, hooks, helpers, skills and subagents, evals); the last one before `v0.1.0` deletes this file. Example files were removed in the first PR; an unticked item means its real replacement is still to come.
+
 ## Before you start
-- [ ] The agent's spec is approved in `sdlc-hub/docs/specs/<domain>.md`.
-- [ ] The plugin name is final (renaming later breaks every app's `enabledPlugins` key).
+- [x] The agent's spec is approved in `sdlc-hub/docs/specs/<domain>.md`.
+- [x] The plugin name is final (renaming later breaks every app's `enabledPlugins` key).
 
 ## Rename
-- [ ] `.claude-plugin/plugin.json`: `name`, `displayName`, `description`, `homepage`, `repository` (point to the new repository), `keywords`.
+- [x] `.claude-plugin/plugin.json`: `name`, `displayName`, `description`, `homepage`, `repository` (point to the new repository), `keywords`.
 - [ ] `agents/example-reviewer.md` → `agents/<role>.md`; update `name`, `description`, `tools`, `model`.
 - [ ] `skills/example-checklist/` → `skills/<topic>/`; update `name` and `description`.
 - [ ] `commands/review.md`: adjust or replace; commands are invoked as `/<plugin>:<file name>`.
 - [ ] `bin/example-findings` → `bin/<plugin>-findings`; update references in agents and commands.
 - [ ] `.sdlc/findings/example.json` and `docs/sdlc/reports/example/` paths → the plugin name.
-- [ ] `.github/CODEOWNERS`: real owners.
-- [ ] `README.md`: title, purpose, commands, examples.
+- [x] `.github/CODEOWNERS`: real owners.
+- [x] `README.md`: title, purpose, commands, examples.
 
 ## Fill in
 - [ ] Replace the example controls in `skills/*/SKILL.md`, `skills/*/references/controls.md` and `docs/CONTROLS.md` with the spec's control IDs.
 - [ ] Add the domain's scanner wrappers under `scripts/` with unit tests, exposed through `bin/`.
 - [ ] Replace `evals/example-review/` with the five required cases (agent design standard §9).
-- [ ] Vendor any further schemas the plugin uses and update `schemas/SOURCE`.
+- [x] Vendor any further schemas the plugin uses and update `schemas/SOURCE`.
 
 ## Verify
-- [ ] `claude plugin validate --strict .`
-- [ ] `python3 -m unittest discover -s scripts/tests -v`
+- [x] `claude plugin validate --strict .`
+- [x] `python3 -m unittest discover -s scripts/tests -v`
 - [ ] `claude plugin eval . --max-cost-usd 2` meets the spec's thresholds.
-- [ ] Repository ruleset applied: PR required, required checks, no force push.
+- [x] Repository ruleset applied: PR required, required checks, no force push.
 - [ ] Delete `TEMPLATE-CHECKLIST.md`.

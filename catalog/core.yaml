@@ -1,0 +1,76 @@
+# Control catalog: CORE domain (owned by sdlc-core)
+schema: sdlc-catalog/v1
+domain: CORE
+version: 0.1.0
+controls:
+  - id: CORE-001
+    title: App profile exists, validates against the schema and is approved by the owner
+    description: The profile drives which controls apply, so every other check depends on it being complete and approved.
+    phase: inception
+    level: baseline
+    refs: ["SSDF:PO.1"]
+    verified_by:
+      agent: sdlc/coverage-auditor
+      tools: [sdlc-validate]
+      manual: The owner approved the profile at the inception gate.
+    enforced_in: ["review:gate"]
+    evidence: [.sdlc/profile.yaml, docs/sdlc/00-profile.md]
+
+  - id: CORE-002
+    title: Every completed phase has a gate report and a recorded human approval
+    description: A phase counts as done only when its gate report exists and the owner's approval is recorded in the SDLC state.
+    phase: inception
+    level: baseline
+    refs: ["SSDF:PO.4"]
+    verified_by:
+      tools: [sdlc-gate]
+    enforced_in: ["review:gate"]
+    evidence: [.sdlc/state.yaml, docs/sdlc/reports/sdlc/]
+
+  - id: CORE-003
+    title: "Default branch protected: changes only through pull requests, required checks, no force push or deletion"
+    description: Protects the code that reaches production from unreviewed or untested changes and from history rewrites.
+    phase: inception
+    level: baseline
+    refs: ["SSDF:PS.1", CICD-SEC-1]
+    verified_by:
+      tools: ["gh:rulesets"]
+      manual: When the hosting plan cannot enforce rules on a private repository, the owner records an accepted risk.
+    enforced_in: ["review:gate"]
+    evidence: [docs/sdlc/reports/sdlc/]
+
+  - id: CORE-004
+    title: Security policy with a private vulnerability reporting channel
+    description: People who find a vulnerability need a private way to report it; public repositories also turn on GitHub private vulnerability reporting.
+    phase: inception
+    level: baseline
+    refs: ["SSDF:RV.1"]
+    verified_by:
+      tools: ["gh:private-vulnerability-reporting"]
+      manual: SECURITY.md names the reporting channel.
+    enforced_in: ["review:gate"]
+    evidence: [SECURITY.md]
+
+  - id: CORE-005
+    title: Every accepted risk has an owner, an approver, compensating controls and an expiry within 90 days; none is expired
+    description: Evaluated at every gate. Exceptions are the only way to accept a finding; findings are never deleted to pass a gate.
+    phase: implementation
+    level: baseline
+    refs: ["SSDF:RV.2"]
+    verified_by:
+      tools: [sdlc-gate]
+    enforced_in: ["review:gate"]
+    evidence: [.sdlc/exceptions.yaml]
+
+  - id: CORE-006
+    title: "AI agent guardrails active: dangerous-command and secret hooks enabled, secret files denied in project settings"
+    description: Coding agents act with the developer's permissions, so destructive commands need approval and secret files stay out of the model's context.
+    phase: inception
+    level: baseline
+    refs: ["SSDF:PO.5", "OWASP-LLM-2025:LLM06"]
+    verified_by:
+      agent: sdlc/coverage-auditor
+      tools: [sdlc-validate]
+      manual: Project settings enable the sdlc plugin and deny reads of secret files.
+    enforced_in: ["hook:guard-dangerous-commands", "hook:protect-secret-files", "hook:secret-scan-on-write"]
+    evidence: [.claude/settings.json]

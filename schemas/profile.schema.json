@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sdlc-agents:schema:profile:v1",
+  "title": "SDLC app profile",
+  "description": "Risk profile of an application, stored in .sdlc/profile.yaml. It decides which agents are enabled and which controls apply.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "app", "repository", "stack", "hosting", "exposure", "data", "ai", "assurance_level"],
+  "properties": {
+    "schema": { "const": "sdlc-profile/v1" },
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$" },
+        "description": { "type": "string", "maxLength": 300 },
+        "type": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["web", "api", "worker", "cli", "mobile", "static", "library"] }
+        }
+      }
+    },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["visibility"],
+      "properties": {
+        "visibility": {
+          "description": "public repositories get redacted reports: counts and control status only, no open-vulnerability detail",
+          "enum": ["private", "internal", "public"]
+        },
+        "default_branch": { "type": "string", "default": "main" }
+      }
+    },
+    "stack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["language"],
+      "properties": {
+        "language": {
+          "enum": ["typescript", "javascript", "python", "go", "java", "kotlin", "csharp", "rust", "php", "ruby", "dart", "other"]
+        },
+        "frameworks": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.+-]*$" } },
+        "databases": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["postgresql", "mysql", "mariadb", "sqlite", "mongodb", "redis", "dynamodb", "elasticsearch", "other"] }
+        },
+        "package_manager": {
+          "enum": ["npm", "pnpm", "yarn", "bun", "pip", "uv", "poetry", "go", "maven", "gradle", "cargo", "composer", "bundler", "other"]
+        }
+      }
+    },
+    "hosting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cloud", "runtime", "environments"],
+      "properties": {
+        "cloud": { "enum": ["aws", "gcp", "azure", "vercel", "cloudflare", "on-prem", "none", "other"] },
+        "runtime": {
+          "enum": ["ec2-docker-compose", "ecs-fargate", "lambda", "app-runner", "eks", "kubernetes", "static", "vm", "paas", "none", "other"]
+        },
+        "iac": { "enum": ["terraform", "opentofu", "cdk", "cloudformation", "pulumi", "none"] },
+        "environments": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" }
+        }
+      }
+    },
+    "exposure": { "enum": ["internal", "internet"] },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["classification", "pii", "payments", "health"],
+      "properties": {
+        "classification": { "enum": ["public", "internal", "confidential", "restricted"] },
+        "pii": { "type": "boolean" },
+        "payments": { "type": "boolean" },
+        "health": { "type": "boolean" }
+      }
+    },
+    "ai": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uses_llm"],
+      "properties": {
+        "uses_llm": { "type": "boolean" },
+        "provider": { "type": "string", "examples": ["bedrock", "anthropic", "openai", "self-hosted"] },
+        "agentic_actions": { "type": "boolean", "description": "The model can call tools that change data or systems" },
+        "rag": { "type": "boolean" },
+        "trains_models": { "type": "boolean" }
+      },
+      "if": { "properties": { "uses_llm": { "const": true } } },
+      "then": { "required": ["provider", "agentic_actions"] }
+    },
+    "compliance": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["gdpr", "soc2", "iso27001", "iso42001", "pci-dss", "hipaa", "eu-ai-act"] }
+    },
+    "assurance_level": {
+      "description": "baseline, standard and high are roughly OWASP ASVS levels 1, 2 and 3",
+      "enum": ["baseline", "standard", "high"]
+    },
+    "communication": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "artifacts_language": { "type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$", "default": "en" },
+        "explain_language": { "type": "string", "examples": ["en", "roman-urdu"] }
+      }
+    }
+  }
+}
