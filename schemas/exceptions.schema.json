@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sdlc-agents:schema:exceptions:v1",
+  "title": "SDLC risk exceptions",
+  "description": "Accepted risks, stored in .sdlc/exceptions.yaml. Every exception has an owner, an approver and an expiry date; sdlc-core flags expired ones and CI fails on them. The 90-day maximum is enforced by sdlc-core, not by this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "exceptions"],
+  "properties": {
+    "schema": { "const": "sdlc-exceptions/v1" },
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "target", "reason", "owner", "approved_by", "approved_on", "expires_on"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^EXC-[0-9]{3,}$" },
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "maxProperties": 1,
+            "properties": {
+              "finding": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*-F-[0-9a-f]{12}$" },
+              "control": { "type": "string", "pattern": "^(CORE|ARCH|APPSEC|TEST|CICD|IAC|CLOUD|NET|HARD|QA|REL|SRE|AI|GRC)-[0-9]{3}$" }
+            }
+          },
+          "reason": { "type": "string", "minLength": 10 },
+          "compensating_controls": { "type": "array", "items": { "type": "string" } },
+          "owner": { "type": "string", "minLength": 1 },
+          "approved_by": { "type": "string", "minLength": 1 },
+          "approved_on": { "type": "string", "format": "date" },
+          "expires_on": { "type": "string", "format": "date" },
+          "ticket": { "type": "string" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+# Control catalog: TEST domain (baseline controls hosted by sdlc-core until sdlc-testing ships)
+schema: sdlc-catalog/v1
+domain: TEST
+version: 0.1.0
+controls:
+  - id: TEST-001
+    title: Lint, type check and unit tests run and pass on every pull request
+    description: Fast automated checks stop regressions before review and keep the main branch releasable.
+    phase: implementation
+    level: baseline
+    applies_when: 'stack.language == "typescript" or stack.language == "javascript"'
+    refs: ["SSDF:PW.8"]
+    verified_by:
+      tools: [ci-result]
+    enforced_in: ["ci:node-quality"]
+    evidence: [docs/sdlc/reports/testing/]

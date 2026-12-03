@@ -1,0 +1,15 @@
+# Control catalog: CICD domain (baseline controls hosted by sdlc-core until sdlc-cicd ships)
+schema: sdlc-catalog/v1
+domain: CICD
+version: 0.1.0
+controls:
+  - id: CICD-001
+    title: "Workflows hardened: actions pinned to commit SHAs, least-privilege token permissions, no unsafe triggers, workflows linted"
+    description: The pipeline holds deploy credentials, so a compromised action or an injectable trigger compromises production.
+    phase: build
+    level: baseline
+    refs: [CICD-SEC-3, CICD-SEC-4, "SSDF:PO.3"]
+    verified_by:
+      tools: [actionlint, zizmor]
+    enforced_in: ["ci:workflow-security"]
+    evidence: [docs/sdlc/reports/cicd/]
