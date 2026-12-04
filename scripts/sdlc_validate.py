@@ -10,9 +10,11 @@ Checks, in the project (default: the current folder):
   (errors); a target control that is not in the catalog (error); expired, expiring within 14 days,
   or without compensating controls (warnings; sdlc-gate fails CORE-005 on them);
 - with check-jsonschema installed, the same files again with it (the authoritative validator).
-  A copy inside the project folder is never run.
+  A copy inside the project folder is never run, and all its runs share one 60-second budget,
+  so the helper finishes well inside an agent's 2-minute command limit.
 
-Prints one JSON report. --strict counts warnings as errors.
+Prints one JSON report. `errors` counts every file error, plus one when check-jsonschema fails
+or does not finish; `valid` is true only when `errors` is 0. --strict counts warnings as errors.
 Exit codes: 0 valid, 1 invalid, 2 not linked (no .sdlc/profile.yaml) or usage error.
 Python 3.9+, standard library only.
 """
@@ -20,9 +22,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
+import time
 from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
@@ -33,7 +37,7 @@ from sdlc_files import CATALOG_JSON, SCHEMA_DIR, FileProblem, catalog_controls, 
 MAX_EXCEPTION_DAYS = 90
 EXPIRY_WARNING_DAYS = 14
 MAX_FINDINGS_FILES = 200
-CHECK_JSONSCHEMA_TIMEOUT = 120
+CHECK_JSONSCHEMA_BUDGET = 60.0  # seconds for all check-jsonschema runs together
 YAML_FILES = (("profile.yaml", "profile", True), ("state.yaml", "state", True), ("exceptions.yaml", "exceptions", False))
 
 
@@ -158,9 +162,13 @@ def _inside(path: Path, folder: Path) -> bool:
 
 
 def run_check_jsonschema(project: Path, reports: List[Dict[str, Any]]) -> Dict[str, Any]:
-    executable = shutil.which("check-jsonschema")
-    if not executable:
+    found = shutil.which("check-jsonschema")
+    if not found:
         return {"status": "not installed", "hint": "optional: pipx install check-jsonschema"}
+    # which() returns a relative path for a relative PATH entry such as node_modules/.bin. It is
+    # relative to the current folder, but subprocess would look it up from cwd=project, so the
+    # check and the run must both use the same absolute path.
+    executable = os.path.abspath(found)
     if _inside(Path(executable), project):
         return {"status": "ignored", "detail": "the check-jsonschema found on PATH is inside the project folder"}
     groups: Dict[str, List[str]] = {}
@@ -170,12 +178,17 @@ def run_check_jsonschema(project: Path, reports: List[Dict[str, Any]]) -> Dict[s
             groups.setdefault(name, []).append(report["file"])
     output: List[str] = []
     status = "passed"
+    deadline = time.monotonic() + CHECK_JSONSCHEMA_BUDGET
     for name, files in sorted(groups.items()):
         command = [executable, "--schemafile", str(SCHEMA_DIR / f"{name}.schema.json"), "--", *files]
+        remaining = deadline - time.monotonic()
         try:
-            result = subprocess.run(command, cwd=project, capture_output=True, text=True, timeout=CHECK_JSONSCHEMA_TIMEOUT)
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(command, CHECK_JSONSCHEMA_BUDGET)
+            result = subprocess.run(command, cwd=project, capture_output=True, text=True, timeout=remaining)
         except (OSError, subprocess.TimeoutExpired) as error:
-            return {"status": "error", "output": [f"check-jsonschema did not finish: {type(error).__name__}"]}
+            reason = f"took longer than {CHECK_JSONSCHEMA_BUDGET:.0f} s" if isinstance(error, subprocess.TimeoutExpired) else type(error).__name__
+            return {"status": "error", "output": [f"check-jsonschema did not finish: {reason}"]}
         if result.returncode != 0:
             status = "failed"
             lines = (result.stdout + result.stderr).splitlines()
@@ -211,8 +224,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     reports = validate_project(project, args.today or date.today(), catalog_ids)
     checker = {"status": "skipped"} if args.no_check_jsonschema else run_check_jsonschema(project, reports)
     errors = sum(len(report["errors"]) for report in reports)
+    if checker["status"] in ("failed", "error"):
+        errors += 1
     warnings = sum(len(report["warnings"]) for report in reports)
-    valid = errors == 0 and checker["status"] not in ("failed", "error") and not (args.strict and warnings)
+    valid = errors == 0 and not (args.strict and warnings)
     result.update(valid=valid, linked=True, errors=errors, warnings=warnings, files=reports, check_jsonschema=checker)
     if notes:
         result["notes"] = notes

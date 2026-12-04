@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -15,6 +16,16 @@ import sdlc_validate  # noqa: E402  (scripts/ is on sys.path via sdlc_fixtures)
 
 BIN = Path(__file__).resolve().parents[2] / "bin" / "sdlc-validate"
 CATALOG_IDS = {"APPSEC-030", "CORE-005"}
+
+
+@contextlib.contextmanager
+def working_directory(path):
+    previous = os.getcwd()
+    os.chdir(path)
+    try:
+        yield
+    finally:
+        os.chdir(previous)
 
 
 def exception_yaml(**fields):
@@ -166,7 +177,40 @@ class MainTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"PATH": f"{tools}{os.pathsep}{os.environ.get('PATH', '')}"}):
             code, result = self.run_main()
         self.assertEqual((code, result["valid"], result["check_jsonschema"]["status"]), (1, False, "failed"))
+        self.assertEqual(result["errors"], 1)  # the files themselves are valid; the checker failure counts
         self.assertTrue(any("--schemafile" in line and ".sdlc/profile.yaml" in line for line in result["check_jsonschema"]["output"]))
+
+    @unittest.skipIf(os.name == "nt", "uses a shell script")
+    def test_relative_path_entry_runs_the_copy_that_was_checked(self):
+        """A relative PATH entry once let a copy planted in the project run (cwd=project)."""
+        write_project(self.project)
+        here = Path(self.tmp.name) / "here"
+        self.fake_checker(here / "tools", 0)
+        self.fake_checker(self.project / "tools", 1)
+        with mock.patch.dict(os.environ, {"PATH": f"tools{os.pathsep}/usr/bin{os.pathsep}/bin"}):
+            with working_directory(here):
+                code, result = self.run_main()
+            self.assertEqual((code, result["check_jsonschema"]["status"]), (0, "passed"))
+            with working_directory(self.project):
+                code, result = self.run_main()
+            self.assertEqual((code, result["check_jsonschema"]["status"]), (0, "ignored"))
+
+    @unittest.skipIf(os.name == "nt", "uses a shell script")
+    def test_check_jsonschema_has_one_time_budget(self):
+        write_project(self.project)
+        tools = Path(self.tmp.name) / "tools"
+        tools.mkdir()
+        script = tools / "check-jsonschema"
+        script.write_text("#!/bin/sh\nexec sleep 5\n", encoding="utf-8")
+        script.chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": f"{tools}{os.pathsep}/usr/bin{os.pathsep}/bin"}):
+            with mock.patch.object(sdlc_validate, "CHECK_JSONSCHEMA_BUDGET", 0.5):
+                started = time.monotonic()
+                code, result = self.run_main()
+        self.assertLess(time.monotonic() - started, 4)
+        self.assertEqual((code, result["valid"], result["errors"]), (1, False, 1))
+        self.assertEqual(result["check_jsonschema"]["status"], "error")
+        self.assertIn("took longer than", result["check_jsonschema"]["output"][0])
 
     @unittest.skipIf(os.name == "nt", "uses a shell script")
     def test_check_jsonschema_inside_the_project_is_ignored(self):

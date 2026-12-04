@@ -33,7 +33,7 @@ The plugin's `bin/` folder is on `PATH` while the plugin is enabled, so agents a
 
 | Helper | What it does | Exit codes |
 |---|---|---|
-| `sdlc-validate [--strict]` | Checks `.sdlc/profile.yaml`, `state.yaml`, `exceptions.yaml` and `findings/*.json` against the vendored schemas. Risk exceptions: unique IDs and at most 90 days from approval to expiry (errors); expired, expiring within 14 days or without compensating controls (warnings; `--strict` counts them as errors). Runs `check-jsonschema` too when it is installed outside the project. | 0 valid, 1 invalid, 2 not linked |
+| `sdlc-validate [--strict]` | Checks `.sdlc/profile.yaml`, `state.yaml`, `exceptions.yaml` and `findings/*.json` against the vendored schemas. Risk exceptions: unique IDs and at most 90 days from approval to expiry (errors); expired, expiring within 14 days or without compensating controls (warnings; `--strict` counts them as errors). Runs `check-jsonschema` too when it is installed outside the project, within a 60-second budget; its failure counts as an error. | 0 valid, 1 invalid, 2 not linked |
 | `sdlc-controls [--phase PHASE]` | Lists every catalog control as `in-scope`, `upcoming` or `not-applicable` for the app's assurance level, `applies_when` and phase (the phase in `state.yaml` by default). Controls accumulate across phases; CORE-005 is in scope at every gate. | 0 done, 1 invalid profile or state, 2 not linked |
 
 `sdlc-detect` and `sdlc-gate` follow in the next change.
@@ -77,7 +77,9 @@ python3 scripts/check_vendored.py                                        # schem
 python3 -m unittest discover -s scripts/tests -v                         # helper scripts and hooks
 ```
 
-After changing `catalog/*.yaml`, run `python3 scripts/build_catalog.py` and commit `catalog/catalog.json` with it. To compare the parser with PyYAML as CI does, install PyYAML in a virtual environment (`pip install --require-hashes --no-deps --only-binary ':all:' -r scripts/requirements-ci.txt` on Linux, or `pip install pyyaml==6.0.3` elsewhere) and run `python scripts/compare_with_pyyaml.py`.
+After changing `catalog/*.yaml`, run `python3 scripts/build_catalog.py` and commit `catalog/catalog.json` with it.
+
+**PyYAML cross-check (CI only).** `scripts/compare_with_pyyaml.py` is the one development script that needs a package outside the standard library; the plugin and its `bin/` helpers never do. CI runs it with a fixed seed as a required step, and with a new seed per run as a non-blocking step that keeps looking for parser bugs. To run it locally, install PyYAML in a virtual environment (`pip install --require-hashes --no-deps --only-binary ':all:' -r scripts/requirements-ci.txt` on Linux, or `pip install pyyaml==6.0.3` elsewhere), then run `python scripts/compare_with_pyyaml.py --fuzz 30000 --seed 1`. When a CI fuzz step fails, its log ends with the exact command that reproduces the failure.
 
 To try the hooks in a real session, load the plugin from this folder in a throwaway repository:
 

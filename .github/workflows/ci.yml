@@ -49,6 +49,11 @@ jobs:
       - name: Install PyYAML (pinned by hash, wheels only)
         run: python -m pip install --require-hashes --no-deps --only-binary ':all:' -r scripts/requirements-ci.txt
       - name: YAML-subset parser reads the catalog, fixtures and random documents like PyYAML
+        run: python scripts/compare_with_pyyaml.py --fuzz 30000 --seed 1
+      - name: Exploratory fuzz with a new seed each run (non-blocking)
+        # A new seed can find a parser bug that no change in this PR caused, so it must not block
+        # the PR. A failure is shown as an annotation with the command that reproduces it.
+        continue-on-error: true
         run: python scripts/compare_with_pyyaml.py --fuzz 20000 --seed "${GITHUB_RUN_NUMBER}"
       - name: Vendored schemas match sdlc-hub
         run: python scripts/check_vendored.py

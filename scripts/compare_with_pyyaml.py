@@ -10,10 +10,13 @@ parser keeps them as strings, so dates are compared as ISO strings.
 --fuzz also generates COUNT random documents from valid and invalid YAML fragments. Whenever the
 subset parser accepts one, PyYAML must accept it and return the same data, and the parser may only
 ever fail with YAMLSubsetError. This is what "fails closed" means: the subset parser may reject
-YAML that PyYAML reads, but never read it differently. The seed makes a failure reproducible.
+YAML that PyYAML reads, but never read it differently. The seed makes a failure reproducible: CI
+runs a fixed seed as a required check and a new seed per run as a non-blocking step, and a failure
+prints the command that reproduces it.
 
-PyYAML is installed in CI from scripts/requirements-ci.txt with pinned hashes. The plugin itself
-never needs it. Exit codes: 0 all equal, 1 a difference or a parse error, 2 PyYAML missing.
+This is a CI-only development check, not a plugin helper: it is the one script that imports a
+package outside the standard library. PyYAML is installed in CI from scripts/requirements-ci.txt
+with pinned hashes; the plugin and its bin/ helpers never need it. Exit codes: 0 all equal, 1 a difference or a parse error, 2 PyYAML missing.
 """
 import argparse
 import datetime
@@ -174,6 +177,8 @@ def main(argv=None):
     for error in errors:
         print(error)
     if errors:
+        if args.fuzz:
+            print(f"reproduce: python scripts/compare_with_pyyaml.py --fuzz {args.fuzz} --seed {args.seed}")
         return 1
     print(f"OK: the subset parser and PyYAML {yaml.__version__} agree on {len(paths)} files")
     if args.fuzz:
