@@ -1,0 +1,38 @@
+# A complete app profile, as /sdlc:link would write it.
+schema: sdlc-profile/v1
+app:
+  name: notes-app
+  description: "Personal notes with sharing: a web front end and a JSON API"
+  type: [web, api]
+repository:
+  visibility: public
+  default_branch: main
+stack:
+  language: typescript
+  frameworks:
+    - nestjs
+    - next.js
+  databases: [postgresql, redis]
+  package_manager: pnpm
+hosting:
+  cloud: aws
+  runtime: ec2-docker-compose
+  iac: terraform
+  environments:
+  - staging
+  - production
+exposure: internet
+data:
+  classification: confidential
+  pii: true
+  payments: false
+  health: False
+ai:
+  uses_llm: true
+  provider: 'bedrock'
+  agentic_actions: false
+compliance: []
+assurance_level: standard   # baseline | standard | high
+communication:
+  artifacts_language: en
+  explain_language: roman-urdu

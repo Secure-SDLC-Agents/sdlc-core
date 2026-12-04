@@ -1,0 +1,24 @@
+schema: sdlc-exceptions/v1
+exceptions:
+  - id: EXC-001
+    target:
+      control: APPSEC-002
+    reason: "The vendor SDK pins an old parser; the upgrade is tracked."
+    compensating_controls:
+      - Input is size-limited before parsing
+      - 'WAF rule "body-size" is on'
+    owner: owner
+    approved_by: owner
+    approved_on: "2026-12-01"
+    expires_on: 2027-02-28
+    ticket: "#42"
+  - id: EXC-002
+    target:
+      finding: APPSEC-F-0123456789ab
+    reason: |+
+      Kept trailing lines.
+
+    owner: owner
+    approved_by: owner
+    approved_on: 2026-12-02
+    expires_on: 2027-01-15

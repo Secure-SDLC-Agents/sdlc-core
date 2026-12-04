@@ -27,11 +27,28 @@ The hooks run in every repository where the plugin is enabled, except `session-c
 
 Safety hooks fail closed (`ask` when the event cannot be read) and finish well under one second. Every pattern is bounded, so even minified or adversarial input is checked in linear time: a hook that ran into its timeout would let the action through. Writes over 1 MB and commands over 100 KB get `ask`. A reason names the file and the kind of secret, never its value.
 
+## Helpers
+
+The plugin's `bin/` folder is on `PATH` while the plugin is enabled, so agents and people run the helpers by name inside an application repository. Each prints one JSON report.
+
+| Helper | What it does | Exit codes |
+|---|---|---|
+| `sdlc-validate [--strict]` | Checks `.sdlc/profile.yaml`, `state.yaml`, `exceptions.yaml` and `findings/*.json` against the vendored schemas. Risk exceptions: unique IDs and at most 90 days from approval to expiry (errors); expired, expiring within 14 days or without compensating controls (warnings; `--strict` counts them as errors). Runs `check-jsonschema` too when it is installed outside the project, within a 60-second budget; its failure counts as an error. | 0 valid, 1 invalid, 2 not linked |
+| `sdlc-controls [--phase PHASE]` | Lists every catalog control as `in-scope`, `upcoming` or `not-applicable` for the app's assurance level, `applies_when` and phase (the phase in `state.yaml` by default). Controls accumulate across phases; CORE-005 is in scope at every gate. | 0 done, 1 invalid profile or state, 2 not linked |
+
+`sdlc-detect` and `sdlc-gate` follow in the next change.
+
+**YAML without a YAML library.** Python's standard library has no YAML parser, so `scripts/yaml_subset.py` reads the subset that the `.sdlc` files and the catalog use (spec decision 1). It fails closed: anchors, tags, multi-line plain values, tabs, duplicate keys, and values that YAML parsers read differently (`yes`, `on`, `012`, `1e3`, `1:30`) are errors with a line number, so quote them. Dates such as `2027-02-28` stay strings. CI checks that PyYAML reads the catalog and the test fixtures exactly the same way.
+
+**`applies_when`.** A control's condition is a small expression over profile fields (ADR-0003), for example `"api" in app.type or "web" in app.type` or `exposure == "internet" and data.pii`. `scripts/check_catalog.py` checks every expression against the profile schema, so an unknown field or a misspelt value such as `"internt"` fails CI. `sdlc-controls` treats an expression it cannot check or evaluate as applicable and reports a warning.
+
 ## Layout
 
 ```text
 .claude-plugin/plugin.json      manifest (plugin name: sdlc)
+bin/sdlc-*                      helpers on PATH while the plugin is enabled (thin wrappers around scripts/)
 catalog/<domain>.yaml           control catalog for all SDLC Agents (sdlc-catalog/v1)
+catalog/catalog.json            generated from catalog/*.yaml by scripts/build_catalog.py; do not edit
 hooks/hooks.json                hook registration; hooks/*.py are the hook scripts (stdlib only)
 schemas/                        contracts vendored from sdlc-hub + SOURCE (hub commit)
 scripts/                        Python 3.9+ standard-library helpers; scripts/tests covers helpers and hooks
@@ -54,10 +71,15 @@ Then run `/sdlc:init` inside an application repository.
 ```bash
 claude plugin validate --strict .                                        # manifest, agents, skills, commands
 check-jsonschema --schemafile schemas/catalog.schema.json catalog/*.yaml  # catalog against its schema
-python3 scripts/check_catalog.py                                         # IDs unique and documented
+python3 scripts/check_catalog.py                                         # catalog valid, IDs unique and documented, applies_when fits the profile
+python3 scripts/build_catalog.py --check                                 # catalog.json up to date (without --check: regenerate it)
 python3 scripts/check_vendored.py                                        # schemas match sdlc-hub
 python3 -m unittest discover -s scripts/tests -v                         # helper scripts and hooks
 ```
+
+After changing `catalog/*.yaml`, run `python3 scripts/build_catalog.py` and commit `catalog/catalog.json` with it.
+
+**PyYAML cross-check (CI only).** `scripts/compare_with_pyyaml.py` is the one development script that needs a package outside the standard library; the plugin and its `bin/` helpers never do. CI runs it with a fixed seed as a required step, and with a new seed per run as a non-blocking step that keeps looking for parser bugs. To run it locally, install PyYAML in a virtual environment (`pip install --require-hashes --no-deps --only-binary ':all:' -r scripts/requirements-ci.txt` on Linux, or `pip install pyyaml==6.0.3` elsewhere), then run `python scripts/compare_with_pyyaml.py --fuzz 30000 --seed 1`. When a CI fuzz step fails, its log ends with the exact command that reproduces the failure.
 
 To try the hooks in a real session, load the plugin from this folder in a throwaway repository:
 

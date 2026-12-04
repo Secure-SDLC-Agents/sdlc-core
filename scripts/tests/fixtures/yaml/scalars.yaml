@@ -1,0 +1,47 @@
+# Scalars the subset resolves the same way as PyYAML.
+nulls: [null, Null, NULL, ~]
+empty:
+bools: [true, True, TRUE, false, False, FALSE]
+ints: [0, 7, -3, +12, 1024]
+floats: [0.5, -2.25, 10.0]
+strings:
+  plain: hello world
+  with_hash_inside: issue#12
+  url: https://example.com/a?b=c#frag
+  colon_inside: "a: b"
+  version: "1.10"
+  date_like: 2026-12-04
+  path: ./docs/sdlc/report.md
+  dash_inside: -not-a-sequence
+  single: 'it''s quoted'
+  double: "tab\there, quote \" and unicode é and \x41"
+  slash: "a\/b"
+  empty_double: ""
+  empty_single: ''
+  trailing_spaces: "  kept  "
+quoted_keys:
+  "key with spaces": 1
+  'single key': 2
+sequence_of_sequences:
+  - - a
+    - b
+  - - c
+mapping_in_sequence:
+  - name: first
+    tags: [x, "y", 'z']
+  - name: second
+    nested:
+      deep: true
+empty_mapping: {}
+empty_sequence: []
+literal_keep: |+
+  kept
+
+literal_strip: |-
+  stripped
+folded: >
+  one
+  two
+
+  three
+last: end
