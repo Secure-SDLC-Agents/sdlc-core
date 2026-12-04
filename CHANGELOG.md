@@ -10,6 +10,12 @@ All notable changes to this plugin are documented here. The format follows [Keep
 - `scripts/check_catalog.py`: control IDs unique, matching their domain file and documented.
 - `scripts/check_vendored.py`: vendored schemas identical to sdlc-hub at the commit in `schemas/SOURCE`, and no schema file left out of `SOURCE`.
 - CI: catalog schema validation, catalog consistency and vendored-schema checks in the "Validate plugin" job.
+- Hooks (`hooks/hooks.json`, control CORE-006):
+  - `guard-dangerous-commands` (PreToolUse `Bash`): denies piping a download into an interpreter; asks before infrastructure, git history, GitHub, cloud, cluster, database and publishing changes, and before printing secrets.
+  - `protect-secret-files` (PreToolUse `Read`, `Edit`, `Write`, `MultiEdit`, `Grep`, `NotebookEdit`): denies `.env` files, private keys, credential files, Terraform variables and state; template look-alikes pass.
+  - `secret-scan-on-write` (PreToolUse `Write`, `Edit`, `MultiEdit`, `NotebookEdit`): denies high-confidence secrets, asks for medium-confidence ones, never echoes the value.
+  - `session-context` (SessionStart): one status line in linked repositories only; fails open.
+- Unit tests for every hook (look-alikes, malformed input, timing) with secret-like samples assembled at run time.
 
 ### Removed
 - Template examples (example reviewer, checklist skill, review command, SARIF converter and its tests).

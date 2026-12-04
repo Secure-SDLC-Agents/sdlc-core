@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""SessionStart hook session-context.
+
+In a repository linked to SDLC Agents (one with .sdlc/profile.yaml) it adds one line to the
+session context: app, assurance level, current phase, open critical and high findings, and
+risk exceptions that have expired or expire within 14 days. In any other repository it prints
+nothing (decision 2 of the sdlc-core spec).
+
+A convenience hook, so it fails open: any problem means no context. Values from the
+repository are checked against the schema's patterns and enums before they enter the
+context, so a crafted profile cannot inject text. Python 3.9+, standard library only; the
+YAML files are read with narrow regular expressions.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Optional
+
+APP_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")  # profile.schema.json app.name
+LEVELS = {"baseline", "standard", "high"}
+PHASES = {"inception", "requirements", "design", "implementation", "build", "infrastructure", "verification", "release", "operate"}
+EXPIRY_WINDOW_DAYS = 14
+MAX_FILE_BYTES = 2_000_000
+
+
+def _read(path: Path) -> str:
+    if not path.is_file() or path.stat().st_size > MAX_FILE_BYTES:
+        return ""
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def _scalar(text: str, pattern: str) -> str:
+    match = re.search(pattern, text, flags=re.M)
+    return match.group(1).strip().strip("'\"") if match else ""
+
+
+def _checked(value: str, allowed, fallback: str) -> str:
+    valid = bool(allowed.match(value)) if hasattr(allowed, "match") else value in allowed
+    return value if valid else fallback
+
+
+def summary(project: Path, today: date) -> Optional[str]:
+    sdlc = project / ".sdlc"
+    profile = _read(sdlc / "profile.yaml")
+    if not profile:
+        return None
+    state = _read(sdlc / "state.yaml")
+
+    name = _checked(_scalar(profile, r"^app:[ \t]*\n(?:[ \t]+.*\n)*?[ \t]+name:[ \t]*(\S+)"), APP_NAME, "unnamed")
+    level = _checked(_scalar(profile, r"^assurance_level:[ \t]*(\S+)"), LEVELS, "unknown")
+    phase = _checked(_scalar(state, r"^current_phase:[ \t]*(\S+)"), PHASES, "unknown")
+
+    open_findings = {"critical": 0, "high": 0}
+    findings_dir = sdlc / "findings"
+    for path in sorted(findings_dir.glob("*.json")) if findings_dir.is_dir() else []:
+        try:
+            data = json.loads(_read(path) or "{}")
+        except ValueError:
+            continue
+        findings = data.get("findings") if isinstance(data, dict) else None
+        for finding in findings if isinstance(findings, list) else []:
+            if isinstance(finding, dict) and finding.get("status") == "open" and finding.get("severity") in open_findings:
+                open_findings[finding["severity"]] += 1
+
+    expired = expiring = 0
+    horizon = today + timedelta(days=EXPIRY_WINDOW_DAYS)
+    exceptions = _read(sdlc / "exceptions.yaml")
+    for raw in re.findall(r"^[ \t]*(?:-[ \t]*)?expires_on:[ \t]*[\"']?(\d{4}-\d{2}-\d{2})[\"']?[ \t]*$", exceptions, flags=re.M):
+        try:
+            expires = date.fromisoformat(raw)
+        except ValueError:
+            continue
+        if expires < today:
+            expired += 1
+        elif expires <= horizon:
+            expiring += 1
+
+    return (
+        f"SDLC Agents: app '{name}', assurance level '{level}', current phase '{phase}'. "
+        f"Open findings: {open_findings['critical']} critical, {open_findings['high']} high. "
+        f"Risk exceptions: {expired} expired, {expiring} expiring within {EXPIRY_WINDOW_DAYS} days. "
+        "Use /sdlc:status for details and /sdlc:next for the next step."
+    )
+
+
+def main() -> int:
+    try:
+        project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+        context = summary(project, date.today())
+    except Exception:  # noqa: BLE001 - fail open: context is a convenience
+        return 0
+    if context:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
