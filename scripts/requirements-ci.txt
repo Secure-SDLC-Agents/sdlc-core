@@ -1,0 +1,7 @@
+# CI-only: PyYAML for scripts/compare_with_pyyaml.py, which checks that the YAML-subset parser reads
+# the catalog and the test fixtures exactly as PyYAML does. The plugin itself needs no packages.
+# Install: python -m pip install --require-hashes --no-deps --only-binary ':all:' -r scripts/requirements-ci.txt
+# Hashes from https://pypi.org/project/PyYAML/6.0.3/#files (CPython 3.12 and 3.13, manylinux x86_64).
+pyyaml==6.0.3 \
+    --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc \
+    --hash=sha256:0f29edc409a6392443abf94b9cf89ce99889a1dd5376d94316ae5145dfedd5d6

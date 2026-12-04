@@ -1,0 +1,27 @@
+---
+schema: sdlc-state/v1
+current_phase: design
+phases:
+  inception:
+    status: approved
+    approved_by: owner
+    date: 2026-12-01
+    gate_report: docs/sdlc/reports/inception-2026-12-01.md
+    evidence:
+      - docs/sdlc/inception.md
+      - "docs/sdlc/risk-profile.md"
+  requirements:
+    status: not-applicable
+    reason: >-
+      The requirements were written before the app was linked,
+      and they are reviewed in the design gate.
+  design:
+    status: in-progress
+    notes: |
+      Threat model drafted.
+        Indented detail line.
+
+      Open: rate limits.
+versions:
+  sdlc: "0.1.0"
+  sdlc-guardrails: ~
