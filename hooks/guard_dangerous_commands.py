@@ -20,13 +20,20 @@ from typing import Any, Dict, List, Optional, Tuple
 from _common import Verdict, run_guard, secret_file_kind, tool_input
 
 LABEL = "SDLC guard"
-SEG = r"[^|;&]*"  # the rest of the same simple command
+# The rest of the same simple command, bounded so that a long command with many repeated words
+# is still checked in well under a second (a hook that times out lets the command through).
+# Dangerous arguments sit within 300 characters of the command word in practice.
+SEG = r"[^|;&]{0,300}"
+# `aws [global options] <service> [options] <operation>`: matched token by token, not with SEG.
+AWS_OPT = r"(?:--?[a-z0-9-]+(?:[ =](?!-)[^\s|;&]+)?\s+){0,8}"
+AWS = r"\baws\s+" + AWS_OPT
+MAX_COMMAND_CHARS = 100_000
 
 _RULES: List[Tuple[str, str, str]] = [
     # Never acceptable from an agent.
     ("deny", r"\b(curl|wget)\b" + SEG + r"\|\s*(sudo\s+(-\S+\s+)*)?(env\s+(\S+=\S*\s+)*)?((ba|z|da|k|fi)?sh|python[0-9.]*|node|perl|ruby|php)\b",
      "Piping a download straight into an interpreter is never allowed. Download the file, inspect it, then run it."),
-    ("deny", r"(\b((ba|z|da|k)?sh|source)\b|(^|\s)\.)\s+(-[a-zA-Z]+\s+)*(<\(|[\"']?\$\()\s*(curl|wget)\b",
+    ("deny", r"(\b((ba|z|da|k|fi)?sh|source|eval|python[0-9.]*|node|perl|ruby|php)\b|(^|\s)\.)\s+(-[a-zA-Z]+\s+){0,4}(<\(|[\"']?\$\()\s*(curl|wget)\b",
      "Running a downloaded script without saving and inspecting it is never allowed."),
     # Infrastructure.
     ("ask", r"\b(terraform|tofu|terragrunt)\b" + SEG + r"\s-auto-approve\b",
@@ -56,14 +63,16 @@ _RULES: List[Tuple[str, str, str]] = [
     ("ask", r"\bgh\s+auth\s+token\b",
      "This prints a GitHub token. Agents never print secrets."),
     # Cloud.
-    ("ask", r"\baws\b" + SEG + r"\ss3\s+(rm|rb|mv)\b|\baws\b" + SEG + r"\ss3\s+sync\b" + SEG + r"\s--delete\b",
+    ("ask", AWS + r"s3\s+" + AWS_OPT + r"(rm|rb|mv)\b|" + AWS + r"s3\s+" + AWS_OPT + r"sync\b" + SEG + r"\s--delete\b",
      "This deletes or moves objects in S3."),
-    ("ask", r"\baws\b" + SEG + r"\s(secretsmanager\s+get-secret-value|ssm\s+get-parameters?(-by-path)?\b" + SEG + r"--with-decryption|sts\s+get-session-token)\b",
+    ("ask", AWS + r"(secretsmanager\s+" + AWS_OPT + r"get-secret-value|ssm\s+" + AWS_OPT + r"get-parameters?(-by-path)?\b" + SEG + r"--with-decryption|sts\s+" + AWS_OPT + r"get-session-token)\b",
      "This prints a secret. Agents report where secrets are, never their values."),
-    ("ask", r"\baws\b" + SEG + r"\s[a-z0-9-]+\s+([a-z0-9-]*(delete|terminate|remove|deregister|disable|detach|revoke|stop|reboot|purge)[a-z0-9-]*"
+    ("ask", AWS + r"[a-z0-9-]+\s+" + AWS_OPT + r"([a-z0-9-]*(delete|terminate|remove|deregister|disable|detach|revoke|stop|reboot|purge)[a-z0-9-]*"
             r"|put-[a-z0-9-]*(policy|acl|permission)[a-z0-9-]*|attach-[a-z0-9-]*policy|create-access-key|create-login-profile"
-            r"|update-function-code|update-assume-role-policy|send-command|start-automation-execution|start-session|run-instances)\b",
-     "This AWS call changes or deletes cloud resources, permissions or running hosts."),
+            r"|update-function-code|update-assume-role-policy|send-command|start-automation-execution|start-session|run-instances"
+            r"|update-service|create-stack|update-stack|deploy|create-deployment|modify-db-instance|modify-db-cluster"
+            r"|set-desired-capacity|update-auto-scaling-group)\b",
+     "This AWS call deploys, changes or deletes cloud resources, permissions or running hosts."),
     # Clusters and containers.
     ("ask", r"\bkubectl\b" + SEG + r"\sget\s+secrets?\b" + SEG + r"\s(-o|--output)[\s=]*(yaml|json|jsonpath|go-template)",
      "This prints Kubernetes secret values."),
@@ -83,7 +92,7 @@ _RULES: List[Tuple[str, str, str]] = [
     # Publishing and deletes.
     ("ask", r"\b(npm|pnpm|yarn)\s+publish\b|\btwine\s+upload\b|\bcargo\s+publish\b|\bgem\s+push\b",
      "Publishing a package is a public, hard-to-undo action."),
-    ("ask", r"\brm\s+(?=(?:" + SEG + r"\s)?(-[a-zA-Z]*[rR]|--recursive))((-{1,2}[a-zA-Z-]+)\s+)*[\"']?(/|/\*|~/?|\$\{?HOME\}?/?)[\"']?(\s|$)",
+    ("ask", r"\brm\s+(?=(?:" + SEG + r"\s)?(-[a-zA-Z]*[rR]|--recursive))((-{1,2}[a-zA-Z-]+)\s+)*[\"']?(/\*?|~(/\*?)?|\$\{?HOME\}?(/\*?)?)[\"']?(\s|$)",
      "Recursive delete of the root or home directory."),
 ]
 
@@ -95,6 +104,10 @@ PRINTERS = {
     "nl", "tac", "grep", "egrep", "fgrep", "rg", "awk", "gawk", "sed", "cut", "sort", "uniq", "diff", "jq", "yq",
 }
 PREFIXES = {"sudo", "env", "command", "builtin", "time", "nice", "nohup"}
+# Commands that send a local file somewhere else. curl-style tools read a file only through
+# @file, -T/--upload-file; the others take plain paths.
+HTTP_SENDERS = {"curl", "wget", "http", "https", "xh"}
+FILE_SENDERS = {"scp", "rsync", "sftp", "nc", "ncat", "gh", "aws", "gsutil", "az", "rclone"}
 
 
 def _normalise(command: str) -> str:
@@ -109,25 +122,44 @@ def _words(segment: str) -> List[str]:
         return [word.strip("'\"") for word in segment.split()]
 
 
-def printed_secret_file(command: str) -> Optional[str]:
-    """Return a description when a segment prints, searches or encodes a secret file."""
+def _candidates(program: str, arguments: List[str]) -> List[str]:
+    """Paths a command reads from its arguments, for the programs this guard knows."""
+    if program in PRINTERS:
+        # Options such as --exclude=.env are not read; "<.env" is.
+        return [word.lstrip("<") for word in arguments if not word.startswith("-")]
+    if program in HTTP_SENDERS:
+        found = []
+        for index, word in enumerate(arguments):
+            if "@" in word and (word.startswith("@") or "=@" in word):
+                found.append(word.split("@", 1)[1])
+            elif word in ("-T", "--upload-file") and index + 1 < len(arguments):
+                found.append(arguments[index + 1])
+        return found
+    if program in FILE_SENDERS:
+        return [word for word in arguments if not word.startswith("-") and "://" not in word]
+    return []
+
+
+def secret_file_access(command: str) -> Optional[Tuple[str, str]]:
+    """Return (verb, kind) when a segment prints, searches, encodes or sends a secret file."""
     for segment in re.split(r"\|\|?|&&?|;|\$\(|`|\)", command):
         words = _words(segment)
         while words and (words[0] in PREFIXES or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0])):
             words = words[1:]
-        if not words or words[0].rsplit("/", 1)[-1] not in PRINTERS:
+        if not words:
             continue
-        for word in words[1:]:
-            candidate = word.lstrip("<")
-            if candidate and not candidate.startswith("-"):  # options such as --exclude=.env are not read
-                kind = secret_file_kind(candidate)
-                if kind:
-                    return kind
+        program = words[0].rsplit("/", 1)[-1]
+        for candidate in _candidates(program, words[1:]):
+            kind = secret_file_kind(candidate) if candidate else None
+            if kind:
+                return ("prints" if program in PRINTERS else "sends"), kind
     return None
 
 
 def decide(command: str) -> Verdict:
     """Return (decision, reason) for a command, or None when it needs no extra approval."""
+    if len(command) > MAX_COMMAND_CHARS:
+        return "ask", f"{LABEL}: the command is too long to check in time. Read it before approving."
     normalised = _normalise(command)
     verdict: Verdict = None
     for decision, pattern, reason in RULES:
@@ -137,9 +169,10 @@ def decide(command: str) -> Verdict:
                 break
             verdict = verdict or (decision, f"{LABEL}: {reason}")
     if verdict is None:
-        kind = printed_secret_file(normalised)
-        if kind:
-            verdict = ("ask", f"{LABEL}: this prints {kind}, which usually holds secrets. Agents report where secrets are, never their values.")
+        access = secret_file_access(normalised)
+        if access:
+            verb, kind = access
+            verdict = ("ask", f"{LABEL}: this {verb} {kind}, which usually holds secrets. Agents report where secrets are, never their values.")
     if verdict:
         decision, reason = verdict
         return decision, reason + " If the owner declines, report it; do not try another command that does the same (safety rule 9)."

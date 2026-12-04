@@ -19,36 +19,42 @@ from typing import Any, Dict, List, Optional, Pattern, Tuple
 from _common import Verdict, run_guard, tool_input
 
 LABEL = "SDLC secret scan"
-MAX_CHARS = 2_000_000
+MAX_CHARS = 1_000_000  # larger writes get "ask": scanning them could exceed the time budget
 
+# Every repetition is bounded and every pattern starts at a literal prefix or a token boundary,
+# so a scan stays linear in the text size even on minified or adversarial content: a hook that
+# runs into its timeout would let the write through.
 _HIGH: List[Tuple[str, str]] = [
-    ("a private key", r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----\s*(?:[A-Za-z-]+:[^\n]*\n\s*)*(?P<value>[A-Za-z0-9+/=]{40,})"),
+    ("a private key", r"-----BEGIN (?:[A-Z0-9]{1,20} ){0,3}PRIVATE KEY(?: BLOCK)?-----\s{0,8}(?:[A-Za-z-]{1,40}:[^\n]{0,200}\n\s{0,8}){0,4}(?P<value>[A-Za-z0-9+/=]{40,4096})"),
     ("an AWS access key ID", r"\b(?P<value>(?:AKIA|ASIA|ABIA|ACCA)[0-9A-Z]{16})\b"),
-    ("an AWS secret access key", r"(?i)aws_?secret_?access_?key[\"']?\s*[:=]\s*[\"']?(?P<value>[A-Za-z0-9/+]{40})(?![A-Za-z0-9/+=])"),
+    ("an AWS secret access key", r"(?i)aws_?secret_?access_?key[\"']?[ \t]{0,16}[:=][ \t]{0,16}[\"']?(?P<value>[A-Za-z0-9/+]{40})(?![A-Za-z0-9/+=])"),
     ("a GitHub token", r"\b(?P<value>gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{22,255})\b"),
-    ("a GitLab token", r"\b(?P<value>glpat-[A-Za-z0-9_-]{20,})"),
-    ("a Slack token", r"\b(?P<value>xox[abposr]-[A-Za-z0-9-]{10,})"),
-    ("a Slack webhook URL", r"(?P<value>https://hooks\.slack\.com/services/T[A-Za-z0-9_]+/B[A-Za-z0-9_]+/[A-Za-z0-9_]{20,})"),
-    ("a Stripe live key", r"\b(?P<value>(?:sk|rk)_live_[A-Za-z0-9]{20,})"),
+    ("a GitLab token", r"\b(?P<value>glpat-[A-Za-z0-9_-]{20,512})"),
+    ("a Slack token", r"\b(?P<value>xox[abposr]-[A-Za-z0-9-]{10,512})"),
+    ("a Slack webhook URL", r"(?P<value>https://hooks\.slack\.com/services/T[A-Za-z0-9_]{1,32}/B[A-Za-z0-9_]{1,32}/[A-Za-z0-9_]{20,128})"),
+    ("a Stripe live key", r"\b(?P<value>(?:sk|rk)_live_[A-Za-z0-9]{20,512})"),
     ("a Google API key", r"\b(?P<value>AIza[0-9A-Za-z_-]{35})(?![0-9A-Za-z_-])"),
-    ("an Anthropic API key", r"\b(?P<value>sk-ant-[A-Za-z0-9_-]{20,})"),
-    ("an OpenAI API key", r"\b(?P<value>sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20})"),
+    ("an Anthropic API key", r"\b(?P<value>sk-ant-[A-Za-z0-9_-]{20,512})"),
+    ("an OpenAI API key", r"\b(?P<value>sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,512}|sk-[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20})"),
     ("an npm token", r"\b(?P<value>npm_[A-Za-z0-9]{36})\b"),
-    ("a PyPI token", r"\b(?P<value>pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,})"),
+    ("a PyPI token", r"\b(?P<value>pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,512})"),
     ("a SendGrid API key", r"\b(?P<value>SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])"),
-    ("a Docker Hub token", r"\b(?P<value>dckr_pat_[A-Za-z0-9_-]{20,})"),
-    ("a Hugging Face token", r"\b(?P<value>hf_[A-Za-z0-9]{34,})\b"),
+    ("a Docker Hub token", r"\b(?P<value>dckr_pat_[A-Za-z0-9_-]{20,512})"),
+    ("a Hugging Face token", r"\b(?P<value>hf_[A-Za-z0-9]{34,512})\b"),
     ("a DigitalOcean token", r"\b(?P<value>do[opr]_v1_[a-f0-9]{64})\b"),
 ]
 
 _KEYWORDS = r"(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|auth[_-]?token|access[_-]?token|client[_-]?secret|private[_-]?key|token)"
+_KEY = r"(?P<key>[\w.-]{0,64}" + _KEYWORDS + r"[\w.-]{0,64})"
 _MEDIUM: List[Tuple[str, str]] = [
     ("a hard-coded credential",
-     r"(?i)(?P<key>\b[\w.-]*" + _KEYWORDS + r"[\w.-]*)[\"']?\s*(?::=|=>|[:=])\s*[\"'](?P<value>[^\"'\s]{8,})[\"']"),
+     r"(?i)(?<![\w.-])" + _KEY + r"[\"']?[ \t]{0,16}(?::=|=>|[:=])[ \t]{0,16}[\"'](?P<value>[^\"'\s]{8,512})[\"']"),
     ("a hard-coded credential",
-     r"(?im)^[ \t]*(?:-[ \t]*)?(?:export[ \t]+)?(?P<key>[\w.-]*" + _KEYWORDS + r"[\w.-]*)[ \t]*[:=][ \t]*(?P<value>[^\s#\"']{8,})[ \t]*$"),
-    ("a URL with an embedded password", r"\b[a-z][a-z0-9+.-]*://[^\s:/@\"'<>]*:(?P<value>[^\s@/\"'<>]+)@"),
-    ("a JSON Web Token", r"\b(?P<value>eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})"),
+     r"(?im)^[ \t]{0,64}(?:-[ \t]{0,8})?(?:export[ \t]{1,8})?" + _KEY + r"[ \t]{0,16}[:=][ \t]{0,16}(?P<value>[^\s#\"']{8,4096})[ \t]*$"),
+    ("a URL with an embedded password",
+     r"(?<![A-Za-z0-9+.-])[a-z][a-z0-9+.-]{0,30}://[^\s:/@\"'<>]{0,256}:(?P<value>[^\s@/\"'<>]{1,256})@"),
+    ("a JSON Web Token",
+     r"(?<![A-Za-z0-9_-])(?P<value>eyJ[A-Za-z0-9_-]{10,4096}\.eyJ[A-Za-z0-9_-]{10,4096}\.[A-Za-z0-9_-]{10,4096})"),
 ]
 
 HIGH: List[Tuple[str, Pattern[str]]] = [(kind, re.compile(pattern)) for kind, pattern in _HIGH]

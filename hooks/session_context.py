@@ -39,6 +39,25 @@ def _scalar(text: str, pattern: str) -> str:
     return match.group(1).strip().strip("'\"") if match else ""
 
 
+def _app_name(profile: str) -> str:
+    """Return app.name, reading the indented lines under the top-level `app:` key one by one.
+
+    A single regular expression over several lines backtracks exponentially when the key is
+    missing, which would stall the session start until the hook times out.
+    """
+    in_app = False
+    for line in profile.splitlines():
+        if not in_app:
+            in_app = re.match(r"app:[ \t]*$", line) is not None
+            continue
+        if line and not line[0].isspace():
+            break  # the next top-level key
+        match = re.match(r"[ \t]+name:[ \t]*(\S+)", line)
+        if match:
+            return match.group(1).strip("'\"")
+    return ""
+
+
 def _checked(value: str, allowed, fallback: str) -> str:
     valid = bool(allowed.match(value)) if hasattr(allowed, "match") else value in allowed
     return value if valid else fallback
@@ -51,7 +70,7 @@ def summary(project: Path, today: date) -> Optional[str]:
         return None
     state = _read(sdlc / "state.yaml")
 
-    name = _checked(_scalar(profile, r"^app:[ \t]*\n(?:[ \t]+.*\n)*?[ \t]+name:[ \t]*(\S+)"), APP_NAME, "unnamed")
+    name = _checked(_app_name(profile), APP_NAME, "unnamed")
     level = _checked(_scalar(profile, r"^assurance_level:[ \t]*(\S+)"), LEVELS, "unknown")
     phase = _checked(_scalar(state, r"^current_phase:[ \t]*(\S+)"), PHASES, "unknown")
 

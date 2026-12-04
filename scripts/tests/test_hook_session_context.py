@@ -1,5 +1,6 @@
 import json
 import tempfile
+import time
 import unittest
 from datetime import date
 from pathlib import Path
@@ -83,6 +84,17 @@ class SummaryTest(unittest.TestCase):
         (self.sdlc / "findings" / "odd.json").write_text(json.dumps({"findings": "none"}), encoding="utf-8")
         (self.sdlc / "findings" / "list.json").write_text(json.dumps([finding("critical")]), encoding="utf-8")
         self.assertIn("0 critical, 0 high", session_context.summary(self.project, TODAY))
+
+    def test_profile_without_name_is_fast(self):
+        """A multi-line regular expression backtracked exponentially here and stalled the session start."""
+        self.link(profile="app:\n" + "          type: web\n" * 2000 + "assurance_level: standard\n")
+        started = time.monotonic()
+        self.assertIn("app 'unnamed'", session_context.summary(self.project, TODAY))
+        self.assertLess(time.monotonic() - started, 1.0)
+
+    def test_name_outside_the_app_block_is_ignored(self):
+        self.link(profile="app:\n  type: [web]\nowner:\n  name: someone\nassurance_level: standard\n")
+        self.assertIn("app 'unnamed'", session_context.summary(self.project, TODAY))
 
     def test_missing_state_and_exceptions(self):
         (self.sdlc / "profile.yaml").write_text(PROFILE, encoding="utf-8")

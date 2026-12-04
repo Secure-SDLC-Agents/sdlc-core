@@ -31,11 +31,28 @@ SECRET_NAME_SAMPLES = (
 )
 
 
+# Folders whose files are secrets (or that hold credentials when searched as a whole).
+SECRET_FOLDERS = {".ssh": "a folder of SSH keys", ".gnupg": "a GnuPG keyring", ".aws": "a folder with cloud credentials"}
+SSH_PUBLIC_FILES = {"known_hosts", "known_hosts.old", "config", "authorized_keys"}
+
+
 def secret_file_kind(path: str) -> Optional[str]:
     """Return a short description when the path names a file that usually holds secrets."""
-    name = path.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1].strip().lower()
+    parts = [part.strip().lower() for part in path.replace("\\", "/").split("/") if part.strip()]
+    name = parts[-1] if parts else ""
+    parent = parts[-2] if len(parts) > 1 else ""
     if not name or any(marker in name for marker in TEMPLATE_MARKERS):
         return None
+    if name in SECRET_FOLDERS:
+        return SECRET_FOLDERS[name]
+    if ".gnupg" in parts[:-1]:
+        return "a GnuPG keyring file"
+    if parent == ".ssh" and name not in SSH_PUBLIC_FILES and not name.endswith(".pub"):
+        return "a private SSH key"
+    if parent == ".kube" and name == "config":
+        return "a Kubernetes credentials file"
+    if parent == ".docker" and name == "config.json":
+        return "a Docker credentials file"
     if name == ".env" or name.startswith(".env.") or name.endswith(".env"):
         return "an environment file"
     if name in SSH_PRIVATE_KEYS:

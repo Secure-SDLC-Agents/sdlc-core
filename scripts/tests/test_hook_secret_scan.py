@@ -101,6 +101,21 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(hook.scan(text), ([], []))
         self.assertLess(time.monotonic() - started, 1.0)
 
+    def test_worst_case_text_stays_linear(self):
+        """Inputs that made unbounded patterns backtrack for minutes; a timed-out hook fails open.
+
+        The budget is two seconds at the 1 MB limit, so slow CI runners do not flake while a
+        quadratic pattern (minutes) still fails. Ordinary text is covered by test_large_text_is_fast.
+        """
+        units = ["a.", "a-", "pass" + "word", "pass" + 'word="', "token.", "ey" + "J", "xo" + "xb-", "a://", "http://u:",
+                 "-----BEGIN " + "PRIVATE KEY-----\n", "    key: value\n", "var a=b.c.d(e,f);x.y=function(t){return t.u.v};"]
+        for unit in units:
+            text = (unit * (hook.MAX_CHARS // len(unit) + 1))[: hook.MAX_CHARS]
+            with self.subTest(unit=unit[:12]):
+                started = time.monotonic()
+                hook.scan(text)
+                self.assertLess(time.monotonic() - started, 2.0)
+
 
 class EvaluateTest(unittest.TestCase):
     token = "gh" + "p_" + body(36)
