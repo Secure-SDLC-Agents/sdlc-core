@@ -6,9 +6,10 @@ Checks, in the project (default: the current folder):
 - .sdlc/profile.yaml and .sdlc/state.yaml (required) and .sdlc/exceptions.yaml (optional)
   against the profile, state and exceptions schemas;
 - .sdlc/findings/*.json against the findings schema, with unique finding IDs;
-- risk exceptions: unique IDs, expires_on not before approved_on and at most 90 days later
-  (errors); a target control that is not in the catalog (error); expired, expiring within 14 days,
-  or without compensating controls (warnings; sdlc-gate fails CORE-005 on them);
+- risk exceptions (rules in risk_exceptions.py): unique IDs, expires_on not before approved_on
+  and at most 90 days later, approved_on not after today, a target control that is in the catalog
+  and is not one of the gate's own controls (errors); expired, expiring within 14 days, or without
+  compensating controls (warnings; sdlc-gate fails CORE-005 on them);
 - with check-jsonschema installed, the same files again with it (the authoritative validator).
   A copy inside the project folder is never run, and all its runs share one 60-second budget,
   so the helper finishes well inside an agent's 2-minute command limit.
@@ -31,11 +32,10 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
+import risk_exceptions
 import schema_check
 from sdlc_files import CATALOG_JSON, SCHEMA_DIR, FileProblem, catalog_controls, load_catalog, load_schema, read_json, read_yaml, sdlc_dir
 
-MAX_EXCEPTION_DAYS = 90
-EXPIRY_WARNING_DAYS = 14
 MAX_FINDINGS_FILES = 200
 CHECK_JSONSCHEMA_BUDGET = 60.0  # seconds for all check-jsonschema runs together
 YAML_FILES = (("profile.yaml", "profile", True), ("state.yaml", "state", True), ("exceptions.yaml", "exceptions", False))
@@ -46,34 +46,12 @@ def _report(name: str, schema: str) -> Dict[str, Any]:
 
 
 def exception_checks(data: Dict[str, Any], today: date, catalog_ids: Optional[Set[str]]) -> Dict[str, List[str]]:
-    """Semantic checks of a schema-valid exceptions file."""
-    errors: List[str] = []
-    warnings: List[str] = []
-    seen: Set[str] = set()
-    for index, item in enumerate(data["exceptions"]):
-        where = f"/exceptions/{index} ({item['id']})"
-        if item["id"] in seen:
-            errors.append(f"{where}: duplicate id {item['id']}")
-        seen.add(item["id"])
-        approved = date.fromisoformat(item["approved_on"])
-        expires = date.fromisoformat(item["expires_on"])
-        if expires < approved:
-            errors.append(f"{where}: expires_on {expires} is before approved_on {approved}")
-        elif (expires - approved).days > MAX_EXCEPTION_DAYS:
-            errors.append(
-                f"{where}: lasts {(expires - approved).days} days; the maximum is {MAX_EXCEPTION_DAYS}, "
-                "so renew it with a new approval instead"
-            )
-        if expires < today:
-            warnings.append(f"{where}: expired on {expires}; fix the finding or renew the exception with a new approval")
-        elif (expires - today).days <= EXPIRY_WARNING_DAYS:
-            warnings.append(f"{where}: expires on {expires}, within {EXPIRY_WARNING_DAYS} days")
-        if not item.get("compensating_controls"):
-            warnings.append(f"{where}: no compensating controls (CORE-005 requires them)")
-        control = item["target"].get("control")
-        if control and catalog_ids is not None and control not in catalog_ids:
-            errors.append(f"{where}: target control {control} is not in the catalog")
-    return {"errors": errors, "warnings": warnings}
+    """Semantic checks of a schema-valid exceptions file (rules in risk_exceptions.py)."""
+    results = risk_exceptions.assess(data, today, catalog_ids)
+    return {
+        "errors": [message for result in results for message in result["errors"]],
+        "warnings": [message for result in results for message in result["warnings"]],
+    }
 
 
 def findings_checks(data: Dict[str, Any], catalog_ids: Optional[Set[str]]) -> Dict[str, List[str]]:
@@ -99,8 +77,16 @@ def _check_file(report: Dict[str, Any], data: Any, schema_name: str) -> bool:
     return True
 
 
-def validate_project(project: Path, today: date, catalog_ids: Optional[Set[str]]) -> List[Dict[str, Any]]:
-    """Return one report per file; the caller has checked that .sdlc/profile.yaml exists."""
+def validate_project(
+    project: Path, today: date, catalog_ids: Optional[Set[str]], loaded: Optional[Dict[str, Any]] = None
+) -> List[Dict[str, Any]]:
+    """Return one report per file; the caller has checked that .sdlc/profile.yaml exists.
+
+    When `loaded` is a dictionary, the data of every schema-valid file is stored in it: `profile`,
+    `state` and `exceptions`, and `findings` as a list of (file, data) pairs.
+    """
+    if loaded is not None:
+        loaded.setdefault("findings", [])
     reports: List[Dict[str, Any]] = []
     folder = sdlc_dir(project)
     for name, schema_name, required in YAML_FILES:
@@ -119,7 +105,11 @@ def validate_project(project: Path, today: date, catalog_ids: Optional[Set[str]]
             report["status"] = "unreadable"
             report["errors"].append(f"{report['file']} {problem}")
             continue
-        if _check_file(report, data, schema_name) and schema_name == "exceptions":
+        if not _check_file(report, data, schema_name):
+            continue
+        if loaded is not None:
+            loaded[schema_name] = data
+        if schema_name == "exceptions":
             result = exception_checks(data, today, catalog_ids)
             report["errors"].extend(result["errors"])
             report["warnings"].extend(result["warnings"])
@@ -145,6 +135,8 @@ def validate_project(project: Path, today: date, catalog_ids: Optional[Set[str]]
                 report["errors"].append(f"{report['file']} {problem}")
                 continue
             if _check_file(report, data, "findings"):
+                if loaded is not None:
+                    loaded["findings"].append((report["file"], data))
                 result = findings_checks(data, catalog_ids)
                 report["errors"].extend(result["errors"])
                 report["warnings"].extend(result["warnings"])

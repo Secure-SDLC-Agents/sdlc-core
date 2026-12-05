@@ -88,6 +88,20 @@ class ProjectTest(unittest.TestCase):
                 self.assertTrue(any(message in text for text in report[kind]), report)
                 self.assertEqual(report["status"], "invalid" if kind == "errors" else "valid")
 
+    def test_exception_rules_shared_with_the_gate(self):
+        report = self.reports(exceptions=exception_yaml(target="\n      control: CORE-005"))[".sdlc/exceptions.yaml"]
+        self.assertIn("CORE-005 is one of the gate's own controls and cannot be accepted as a risk", report["errors"][0])
+        report = self.reports(exceptions=exception_yaml(approved_on="2026-12-05", expires_on="2027-01-05"))[".sdlc/exceptions.yaml"]
+        self.assertIn("approved_on 2026-12-05 is after today (2026-12-04)", report["errors"][0])
+        self.assertEqual(report["status"], "invalid")
+
+    def test_loaded_data_for_the_gate(self):
+        loaded = {}
+        write_project(self.project, findings={"appsec.json": FINDINGS, "broken.json": "{not json"})
+        sdlc_validate.validate_project(self.project, TODAY, CATALOG_IDS, loaded)
+        self.assertEqual(sorted(loaded), ["exceptions", "findings", "profile", "state"])
+        self.assertEqual(loaded["findings"], [(".sdlc/findings/appsec.json", FINDINGS)])
+
     def test_expiry_warnings(self):
         expired = self.reports(exceptions=exception_yaml(approved_on="2026-10-01", expires_on="2026-12-01"))
         self.assertIn("expired on 2026-12-01", expired[".sdlc/exceptions.yaml"]["warnings"][0])

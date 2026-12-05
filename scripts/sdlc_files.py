@@ -10,6 +10,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import re
 import stat
 from pathlib import Path
 from typing import Any, Dict, List
@@ -29,8 +30,19 @@ PHASES = (
 )
 
 
+# A relative path made of ordinary characters. Paths from an untrusted repository are reported
+# only when they match, so a crafted file name cannot put sentences into an agent's context.
+# The segments are separated by "/", which the character class excludes, so matching is linear.
+SAFE_PATH = re.compile(r"[A-Za-z0-9._@+-]+(?:/[A-Za-z0-9._@+-]+)*")
+MAX_PATH_TEXT = 200
+
+
 class FileProblem(Exception):
     """A file could not be read or parsed; the message never quotes more than a short snippet."""
+
+
+def safe_path_text(text: str) -> bool:
+    return len(text) <= MAX_PATH_TEXT and SAFE_PATH.fullmatch(text) is not None
 
 
 def sdlc_dir(project: Path) -> Path:
@@ -62,6 +74,11 @@ def _text(path: Path, limit: int) -> str:
         return data.decode("utf-8")
     except UnicodeDecodeError:
         raise FileProblem("is not UTF-8 text") from None
+
+
+def read_text(path: Path, limit: int) -> str:
+    """Read a regular UTF-8 file of at most `limit` bytes; raise FileProblem otherwise."""
+    return _text(path, limit)
 
 
 def read_yaml(path: Path) -> Any:
