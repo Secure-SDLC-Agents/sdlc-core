@@ -24,6 +24,7 @@ The phase asked for: `$ARGUMENTS`
 
 1. Run `sdlc-gate --project . --phase <phase>`. Never pass `--today`.
 2. Keep its JSON. It gives you:
+   - `today`: the date for the report name, the report and the state entry, so they match the date the helper checked exceptions against;
    - `verdict`, `reasons` and `policy`;
    - each control's `status` and `reason`;
    - the `findings` and `exceptions`;
@@ -59,13 +60,15 @@ Use its proposals like this:
 
 ## 6. Gate report
 
-Write `docs/sdlc/reports/sdlc/<today>-gate-<phase>.md` from the `docs-structure` template.
+Write `docs/sdlc/reports/sdlc/<today>-gate-<phase>.md` from the `docs-structure` template, with `<today>` from the `sdlc-gate` JSON.
 - If that file already exists, add `-2`, `-3` and so on. Never overwrite a gate report.
 - `report_detail: counts-only` (public repository) means counts and control status only: no finding titles, locations or evidence (safety rule 8).
 
 ## 7. Record the result
 
-Read `.sdlc/state.yaml` first. Never change a phase that is already `approved` or `not-applicable`: say so instead.
+Read `.sdlc/state.yaml` first. The state changes only for the current phase:
+- The gated phase is not `current_phase`: change nothing in the state and ask for no approval. The report stays as evidence. Show the verdict and its reasons, tell the owner that only the current phase's gate records a result, name the current phase, and stop.
+- The phase is already `approved` or `not-applicable`: change nothing, ask for no approval, say so, and stop.
 
 **Verdict `fail`.** Set the phase's `status` to `gate-failed`, with `gate_report` and a `notes` line (`docs-structure` template). This records a fact and approves nothing. Run `sdlc-validate --project .`; if it fails, restore the previous text. Then tell the owner:
 - the reasons;
@@ -90,17 +93,17 @@ Then ask: "Do you approve the `<phase>` gate?" For the inception gate, add: "Thi
 - On a clear yes:
   1. Ask which name to record as `approved_by`, and suggest their `git config user.name`.
   2. Update `.sdlc/state.yaml` as the `docs-structure` template shows:
-     - `status: approved`, `approved_by`, `date` (today), `gate_report`, `evidence`;
-     - `current_phase` moves to the next phase, with `status: in-progress`;
+     - `status: approved`, `approved_by`, `date` (`today` from the `sdlc-gate` JSON), `gate_report`, `evidence`;
+     - `current_phase` moves forward to the next phase in the order, with `status: in-progress`. After `operate`, the last phase, `current_phase` stays `operate`;
      - for the inception gate, `evidence` includes `.sdlc/profile.yaml` and `docs/sdlc/00-profile.md`.
   3. Run `sdlc-validate --project .`. If it fails, restore the previous `state.yaml` text and show the error.
-  4. Ask whether the next phase applies. If the owner says it does not, record `not-applicable` with their reason, and move `current_phase` on.
+  4. Unless the approved phase was `operate`, ask whether the next phase applies. If the owner says it does not, record `not-applicable` with their reason, and move `current_phase` on.
 
 ## Rules
 
 - Writes only:
   - the gate report;
-  - `.sdlc/state.yaml`: `gate-failed` on fail, approval only after the owner's yes.
+  - `.sdlc/state.yaml`, for the current phase only: `gate-failed` on fail, approval only after the owner's yes.
   - Writing `.sdlc/findings/sdlc.json` comes in a later release; the report holds the auditor's findings until then.
 - Never change GitHub, cloud or repository settings, and never commit, push or merge (spec §8.5).
 - Never delete or edit findings or exceptions to change the verdict. Risk acceptance is the owner's decision (`risk-acceptance` skill).

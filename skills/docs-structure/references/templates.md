@@ -36,9 +36,11 @@ versions:
   sdlc: 0.1.0
 ```
 
+- `date`: the `today` field of the `sdlc-gate` output.
 - `approved_by`: the name the owner gives. Suggest their `git config user.name`, and never use an email address.
 - `evidence`: the files the gate relied on, gate report last.
-- `current_phase` moves to the next phase in the order: `inception`, `requirements`, `design`, `implementation`, `build`, `infrastructure`, `verification`, `release`, `operate`. The new phase gets `status: in-progress`.
+- Only the gate of the current phase records a result.
+- `current_phase` moves forward to the next phase in the order: `inception`, `requirements`, `design`, `implementation`, `build`, `infrastructure`, `verification`, `release`, `operate`. The new phase gets `status: in-progress`. After `operate`, `current_phase` stays `operate`.
 - If the owner says a phase does not apply, record `status: not-applicable` and `reason: <the owner's reason>`, then move on.
 
 After a failed gate (no approval needed: it records a fact and approves nothing):

@@ -13,7 +13,9 @@ Recommend what to do next in the current phase (spec §7 and §10). This command
 1. If `.sdlc/profile.yaml` does not exist, say "This repository is not linked yet; run `/sdlc:init`" and stop.
 2. Delegate to the `sdlc:sdlc-conductor` agent with this request: "Recommend the next steps for the current phase of this repository." Pass along anything the owner added after the command: $ARGUMENTS
 3. Check the conductor's answer before showing it:
-   - **Commands it names.** Each command must appear in your own list of available commands or skills in this session. If it does not, the plugin is not installed. Replace the command with the control's manual checklist (the conductor includes it, or take it from the `control-catalog` skill's `references/manual-checks.md`), and say which roadmap phase brings the plugin.
+   - **Commands it names.**
+     - This plugin's own commands (`/sdlc:init`, `/sdlc:status`, `/sdlc:next`, `/sdlc:gate <phase>`) are always available. Keep them. `/sdlc:init`, `/sdlc:status` and `/sdlc:gate` run only when the owner types them, so they are missing from your own list on purpose.
+     - Any other plugin's command must appear in your own list of available commands or skills in this session. If it does not, that plugin is not installed. Replace the command with the control's manual checklist (the conductor includes it, or take it from the `control-catalog` skill's `references/manual-checks.md`), and say which roadmap phase brings the plugin.
    - **Facts.** Phase, verdict and counts must match the helpers' output. If something looks wrong, run `sdlc-gate --project .` yourself and correct it.
 4. Show the owner:
    - the conductor's status line;

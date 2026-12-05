@@ -36,7 +36,8 @@ Out of scope, each with its owner:
    5. the phase's own work: the evidence document the next gate needs (`docs-structure` skill);
    6. when nothing above is open: run `/sdlc:gate <current phase>`. When the phase is `gate-failed`: fix the reasons in its gate report first.
 4. For each step, find the owner from the control's prefix (`control-catalog` skill).
-   - If the plugin is enabled in `.claude/settings.json`, name the plugin and say its command can do the step.
+   - CORE controls belong to this plugin. Name its commands (`/sdlc:init`, `/sdlc:status`, `/sdlc:gate <phase>`) or the control's manual check.
+   - If another owning plugin is enabled in `.claude/settings.json`, name the plugin and say its command can do the step.
    - Otherwise, give the control's manual checklist from the `control-catalog` skill's `references/manual-checks.md`, and say which roadmap phase brings the plugin.
    - Never invent a command name.
 5. Before you answer, re-read the facts: phase, verdict and counts come from the helper output, not from memory.

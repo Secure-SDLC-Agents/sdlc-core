@@ -21,10 +21,10 @@ Run them inside an application repository. Commands that write files or record a
 
 | Command | What it does | Writes |
 |---|---|---|
-| `/sdlc:init` | Detects the stack (`sdlc-detect`), interviews the owner, proposes the assurance level, and pins the hub with `git ls-remote`. Shows every file first and writes only after the owner approves | `.sdlc/profile.yaml`, `.sdlc/state.yaml`, `docs/sdlc/00-profile.md` and the `docs/sdlc/` skeleton, `.claude/settings.json` (hub pin, `sdlc@sdlc-hub`, deny rules for secret files), `.gitignore` lines, the `CLAUDE.md` block, `SECURITY.md` when missing |
+| `/sdlc:init` | Detects the stack (`sdlc-detect`), interviews the owner, proposes the assurance level, and pins the hub with `git ls-remote`. Shows every file first and writes only after the owner approves | `.sdlc/profile.yaml`, `.sdlc/state.yaml`, `docs/sdlc/00-profile.md` and the `docs/sdlc/` skeleton, `.claude/settings.json` (deny rules for secret files; the hub pin, and `sdlc@sdlc-hub` once the pinned hub commit lists it), `.gitignore` lines, the `CLAUDE.md` block, `SECURITY.md` when missing |
 | `/sdlc:status` | Controls for the current phase, open findings by severity, risk exceptions that expire within 14 days or are invalid. No online checks | `docs/sdlc/compliance-matrix.md` (counts and control status only) |
 | `/sdlc:next` | Asks `sdlc-conductor` for the next steps. Names a command only when its plugin is installed; otherwise gives the control's manual checklist | nothing |
-| `/sdlc:gate <phase>` | Runs `sdlc-gate`, then read-only `gh` checks (branch rules, private vulnerability reporting, CI runs) and `coverage-auditor` for the controls still unverified. Never turns a helper `fail` into anything else | `docs/sdlc/reports/sdlc/<date>-gate-<phase>.md`; in `.sdlc/state.yaml` `gate-failed` on a fail, and the approval only after the owner says yes on a pass |
+| `/sdlc:gate <phase>` | Runs `sdlc-gate`, then read-only `gh` checks (branch rules, private vulnerability reporting, CI runs) and `coverage-auditor` for the controls still unverified. Never turns a helper `fail` into anything else | `docs/sdlc/reports/sdlc/<date>-gate-<phase>.md`; in `.sdlc/state.yaml`, for the current phase only, `gate-failed` on a fail and the approval only after the owner says yes on a pass |
 
 None of them changes GitHub, cloud or repository settings, commits or pushes. When branch protection or private vulnerability reporting is missing, `/sdlc:gate` gives the owner the exact command to run.
 

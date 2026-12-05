@@ -73,6 +73,10 @@ gh api repos/OWNER/REPO/branches/BRANCH/protection --jq '{pr: (.required_pull_re
 
 A solo maintainer cannot approve their own pull request, so the template requires 0 approvals. Raise `required_approving_review_count` when the team has reviewers.
 
+A repository without CI has no check names yet. Then:
+- leave out the whole `required_status_checks` rule until there is a check name to require;
+- CORE-003 still fails until CI exists: see the manual check for the exception path.
+
 ## CORE-004: private vulnerability reporting
 
 Is private vulnerability reporting enabled? (Needs admin read access.)

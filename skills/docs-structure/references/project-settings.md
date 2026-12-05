@@ -65,11 +65,14 @@ git ls-remote https://github.com/Secure-SDLC-Agents/sdlc-hub.git refs/heads/main
 - The first field of the output is the SHA. Use it only when it is exactly 40 lowercase hexadecimal characters.
 - Show it to the owner before writing it.
 - A full SHA in `ref` pins the marketplace to that commit. Claude Code 2.1.324 or later is needed to load a marketplace pinned this way.
-- If the command fails (offline, no git), write nothing for the marketplace and tell the owner to run `/sdlc:init` again when online.
+- If the command fails (offline, no git), write nothing for the marketplace, still write the deny rules, and tell the owner to run `/sdlc:init` again when online.
 
 ### Enabled plugins
 
-- Enable only plugins listed in the hub marketplace at the pinned commit (spec §5). In v0.1 that is `sdlc@sdlc-hub`.
+- Enable only plugins listed in the hub marketplace at the pinned commit (spec §5). In v0.1 that is `sdlc@sdlc-hub`, once the release lists it.
+- To check, read `.claude-plugin/marketplace.json` at the pinned commit with the read-only `gh api` call in `/sdlc:init`.
+  - Before the release, its `plugins` list is empty, so leave `enabledPlugins` out.
+  - Without `gh`, enable `sdlc@sdlc-hub` and say it is unconfirmed.
 - Keys are `<plugin>@<marketplace>`; values are `true` or `false`.
 - Never turn off a plugin the owner enabled.
 

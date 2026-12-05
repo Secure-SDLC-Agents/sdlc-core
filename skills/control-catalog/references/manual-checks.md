@@ -30,6 +30,10 @@ Check: the ruleset read in [github-checks.md](github-checks.md). A ruleset, or c
 When it fails:
 - Give the owner the ruleset command in `github-checks.md`. v0.1 never applies it.
 - GitHub Free cannot enforce rules on a private repository. The owner can make the repository public, move to a paid plan, or record an accepted risk for CORE-003 (`risk-acceptance` skill) with compensating controls, such as "every change goes through a pull request by habit" and "CI runs on every pull request".
+- **A new repository has no CI checks yet**, so it cannot require any, and CORE-003 fails at the first inception gate. This is expected. The path:
+  1. apply the ruleset without the `required_status_checks` rule (see `github-checks.md`);
+  2. record a CORE-003 exception until the first CI workflow exists, at most 90 days. Compensating controls: "pull requests required", "force pushes and deletion blocked";
+  3. add the required checks when CI arrives (`sdlc-guardrails`, build phase), and remove the exception.
 
 ## CORE-004 Security policy with a private reporting channel (SSDF:RV.1)
 
