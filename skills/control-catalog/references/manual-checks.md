@@ -1,0 +1,106 @@
+# Manual checks for catalog v0.1
+
+What counts as evidence for each control, how to check it without the owning plugin, and what to tell the owner. The coverage auditor judges `unverified` controls against these criteria. `/sdlc:next` gives them as a checklist when the owning plugin is not installed.
+
+Every criterion must hold for `pass`. When the evidence is missing or unclear, the control stays `unverified`: say what would settle it. Never print a secret value; name the file and the kind of secret only.
+
+## CORE-001 Profile valid and approved (SSDF:PO.1)
+
+- `sdlc-validate --project .` reports `.sdlc/profile.yaml` as valid.
+- `docs/sdlc/00-profile.md` matches the profile: same app, assurance level and data answers.
+- The owner approved the profile at the inception gate (`phases.inception.status: approved` in `.sdlc/state.yaml`).
+- `sdlc-gate` settles this control. The auditor only reports a mismatch between the profile and `00-profile.md`.
+
+## CORE-002 Every completed phase has a gate report and an approval (SSDF:PO.4)
+
+- Every phase before the current one is `approved` or `not-applicable` with a reason.
+- Every approved phase names a `gate_report` under `docs/sdlc/reports/` that exists.
+- `sdlc-gate` settles this control. Gate reports are written only by `/sdlc:gate`, and approvals are recorded only after the owner says so in the conversation.
+
+## CORE-003 Default branch protected (SSDF:PS.1, CICD-SEC-1)
+
+Criteria, all on the default branch:
+- changes only through a pull request;
+- required status checks;
+- force pushes blocked;
+- deletion blocked.
+
+Check: the ruleset read in [github-checks.md](github-checks.md). A ruleset, or classic branch protection with the same effect, counts. Without `gh`, the control stays `unverified`.
+
+When it fails:
+- Give the owner the ruleset command in `github-checks.md`. v0.1 never applies it.
+- GitHub Free cannot enforce rules on a private repository. The owner can make the repository public, move to a paid plan, or record an accepted risk for CORE-003 (`risk-acceptance` skill) with compensating controls, such as "every change goes through a pull request by habit" and "CI runs on every pull request".
+
+## CORE-004 Security policy with a private reporting channel (SSDF:RV.1)
+
+Criteria:
+- A `SECURITY.md` in the root, `.github/` or `docs/` names a private way to report a vulnerability. Either GitHub private vulnerability reporting, or a role mailbox or form that is not a public issue tracker.
+- It does not ask reporters to open a public issue.
+- Public repository: private vulnerability reporting is enabled (`gh` check).
+- Without a local `SECURITY.md`, a default `SECURITY.md` in the organization's `.github` repository also counts. Only an online check sees it.
+
+Fix: `/sdlc:init` writes a `SECURITY.md` when none exists (template in the `docs-structure` skill).
+
+## CORE-005 Risk exceptions valid and current (SSDF:RV.2)
+
+`sdlc-gate` settles this control at every gate. See the `risk-acceptance` skill for the rules and how to renew an exception.
+
+## CORE-006 Agent guardrails active (SSDF:PO.5, OWASP-LLM-2025:LLM06)
+
+Criteria in `.claude/settings.json` (read it; it holds no secrets):
+- `enabledPlugins` has `"sdlc@sdlc-hub": true`, so the plugin's hooks run in this repository.
+- `extraKnownMarketplaces.sdlc-hub` has a GitHub source for `Secure-SDLC-Agents/sdlc-hub` whose `ref` is a full 40-character commit SHA.
+- `permissions.deny` has `Read` rules for at least:
+  - `.env` and `.env.*` files, with `!` carve-outs only for `.env.example`, `.env.sample` and `.env.template`;
+  - private keys (`*.pem`, `*.key`);
+  - Terraform variables and state (`*.tfvars`, `*.tfstate`).
+- No `permissions.allow` rule re-opens a secret file, and `disableAllHooks` is not set.
+
+A deny list that is shorter than the one `/sdlc:init` writes is a `fail` with the missing patterns named. The full list is in the `docs-structure` skill.
+
+## APPSEC-020 No secrets in code, history, images or logs (ASVS-5.0:V13, CWE-798, SSDF:PS.1)
+
+Owner: `appsec`. Baseline CI job: `sdlc-guardrails` (`ci:secrets`).
+
+Manual checklist:
+- A workflow runs gitleaks on every pull request and on pushes to the default branch, over the full history, with redaction on.
+- The latest default-branch run of that job passed (see the CI-results check in `github-checks.md`).
+- `.gitignore` covers `.env` files.
+- The `secret-scan-on-write` hook is active (CORE-006).
+
+## APPSEC-030 Static analysis on every PR (SSDF:PW.7)
+
+Owner: `appsec`. Baseline CI job: `sdlc-guardrails` (`ci:sast`).
+
+Manual checklist:
+- A workflow runs Semgrep on every pull request.
+- The latest default-branch run passed.
+- No open critical or high result. Results are in GitHub code scanning or in `.sdlc/findings/appsec.json`.
+
+## APPSEC-040 Dependencies scanned and kept up to date (SSDF:PW.4, SSDF:RV.1, CWE-1395, OWASP-Top10-2025:A03)
+
+Owner: `appsec`. Baseline CI job: `sdlc-guardrails` (`ci:sca`).
+
+Manual checklist:
+- A workflow runs OSV-Scanner, or the package manager's audit (`pnpm audit`, `npm audit`), on every pull request.
+- Dependabot or Renovate is configured (`.github/dependabot.yml` or `renovate.json`).
+- A lockfile is committed.
+
+## TEST-001 Lint, type check and unit tests on every PR (SSDF:PW.8)
+
+Applies to TypeScript and JavaScript. Owner: `testing`. Baseline CI job: `sdlc-guardrails` (`ci:node-quality`).
+
+Manual checklist:
+- A workflow on every pull request runs lint, the type check (`tsc --noEmit`) and the unit tests.
+- The latest default-branch run passed.
+
+## CICD-001 Workflows hardened (CICD-SEC-3, CICD-SEC-4, SSDF:PO.3)
+
+Owner: `cicd`. Baseline CI job: `sdlc-guardrails` (`ci:workflow-security`).
+
+Manual checklist for every file in `.github/workflows/`:
+- Every third-party `uses:` is pinned to a full commit SHA, with a version comment.
+- `permissions:` is set at the top level, read-only by default, and widened per job only where needed.
+- No `pull_request_target` or `workflow_run` trigger checks out or runs code from the pull request.
+- No `${{ github.event.* }}` text is expanded inside a `run:` script; pass it through `env:` instead.
+- actionlint and zizmor run in CI, and their latest default-branch run passed.

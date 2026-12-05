@@ -10,16 +10,16 @@ Work through this list in a new repository created from the template, then delet
 
 ## Rename
 - [x] `.claude-plugin/plugin.json`: `name`, `displayName`, `description`, `homepage`, `repository` (point to the new repository), `keywords`.
-- [ ] `agents/example-reviewer.md` → `agents/<role>.md`; update `name`, `description`, `tools`, `model`.
-- [ ] `skills/example-checklist/` → `skills/<topic>/`; update `name` and `description`.
-- [ ] `commands/review.md`: adjust or replace; commands are invoked as `/<plugin>:<file name>`.
+- [x] `agents/example-reviewer.md` → `agents/<role>.md`; update `name`, `description`, `tools`, `model`.
+- [x] `skills/example-checklist/` → `skills/<topic>/`; update `name` and `description`.
+- [x] `commands/review.md`: adjust or replace; commands are invoked as `/<plugin>:<file name>`.
 - [ ] `bin/example-findings` → `bin/<plugin>-findings`; update references in agents and commands.
-- [ ] `.sdlc/findings/example.json` and `docs/sdlc/reports/example/` paths → the plugin name.
+- [x] `.sdlc/findings/example.json` and `docs/sdlc/reports/example/` paths → the plugin name.
 - [x] `.github/CODEOWNERS`: real owners.
 - [x] `README.md`: title, purpose, commands, examples.
 
 ## Fill in
-- [ ] Replace the example controls in `skills/*/SKILL.md`, `skills/*/references/controls.md` and `docs/CONTROLS.md` with the spec's control IDs.
+- [x] Replace the example controls in `skills/*/SKILL.md`, `skills/*/references/controls.md` and `docs/CONTROLS.md` with the spec's control IDs.
 - [ ] Add the domain's scanner wrappers under `scripts/` with unit tests, exposed through `bin/`.
 - [ ] Replace `evals/example-review/` with the five required cases (agent design standard §9).
 - [x] Vendor any further schemas the plugin uses and update `schemas/SOURCE`.

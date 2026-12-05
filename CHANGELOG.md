@@ -26,12 +26,24 @@ All notable changes to this plugin are documented here. The format follows [Keep
 - `bin/sdlc-detect`: proposes profile values (language, package manager, frameworks, databases, cloud, IaC tool, app type) with their evidence files, and lists Dockerfiles, compose files and CI systems. Safe on untrusted repositories: no symbolic links followed, bounded scan, only fixed names and ordinary paths reported.
 - `bin/sdlc-gate`: deterministic gate verdict (`pass`, `fail`, `incomplete`) and a status per control, from findings, risk exceptions, controls and the assurance policy. It checks CORE-001, CORE-002 and CORE-005 itself, fails CORE-006 when `.claude/settings.json` is missing, and never accepts a finding of the gate's own controls (controls CORE-002 and CORE-005).
 - `scripts/risk_exceptions.py`: the risk-exception rules, shared by `sdlc-validate` and `sdlc-gate`.
+- Skills (`user-invocable: false`, preloaded by the subagents):
+  - `control-catalog`, with manual checks per control and read-only `gh` checks;
+  - `app-profiling`, with the profile field reference;
+  - `docs-structure`, with templates and project settings;
+  - `risk-acceptance`.
+- Subagents `sdlc-conductor` (recommends the next step) and `coverage-auditor` (judges unverified controls and reports planted instructions). Both are read-only, on `sonnet`.
+- Commands:
+  - `/sdlc:init`, `/sdlc:status` and `/sdlc:gate <phase>` run only when the owner types them;
+  - `/sdlc:next` writes nothing;
+  - pre-approved tools are limited to reading and the `sdlc-*` helpers, so every write and every `gh` call goes through the permission prompt.
+- `scripts/tests/test_components.py`: frontmatter, section order, read-only tools, helper names, control IDs, links, and the YAML and JSON examples checked against the schemas and gate rules.
 
 ### Changed
 - `scripts/check_catalog.py` reads the catalog with the YAML-subset parser (the regular expression missed quoted IDs), validates it against the catalog schema and checks every `applies_when` against the profile schema.
 - CI pins the zizmor version (1.33.1) instead of using the action's default `latest`.
 - `sdlc-validate` also rejects a risk exception approved after today, and one that targets the gate's own controls (CORE-001, CORE-002, CORE-005).
 - Catalog: `sdlc-gate` is listed as a verifier of CORE-001, CORE-004 and CORE-006. CORE-006 no longer names `sdlc-validate`, which does not check settings.
+- `plugin.json` declares the hosts the commands reach: `github.com` (hub pin) and `api.github.com` (read-only `gh` checks).
 
 ### Removed
 - Template examples (example reviewer, checklist skill, review command, SARIF converter and its tests).
