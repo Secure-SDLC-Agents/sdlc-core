@@ -90,7 +90,9 @@ The plugin's `bin/` folder is on `PATH` while the plugin is enabled, so agents a
   - Otherwise `incomplete` while any in-scope control is unverified, else `pass`.
   - Nothing overrides a `fail` from the helper.
 - **Public repositories.** `report_detail` is `counts-only`, so the gate report shows counts and control status, not vulnerability details.
-- **Core findings never block.** `.sdlc/findings/sdlc.json` repeats control results, so it is counted in `findings.core_open` and left out of the blocking findings. A control's own earlier failure must not keep it failing. A broken `sdlc.json` still fails the gate.
+- **Core findings never block.** `.sdlc/findings/sdlc.json` repeats control results, so it is counted in `findings.core_open` and left out of the blocking findings. A control's own earlier failure must not keep it failing.
+  - An exception for one of these findings accepts nothing. If the finding belongs to one of the gate's own controls, the exception is invalid and CORE-005 fails, as for any other findings file.
+  - A broken `sdlc.json` still fails the gate.
 
 ### Core findings
 
@@ -117,6 +119,7 @@ The plugin's `bin/` folder is on `PATH` while the plugin is enabled, so agents a
   - controls outside the CORE catalog;
   - a findings file it cannot read or validate.
 - **Writing.** The file is replaced atomically and symbolic links are refused. The result is checked against the findings schema. A warning says when `.gitignore` does not list `.sdlc/findings/`.
+- **Report.** The JSON lists only the findings this run reported or closed, at most 100. Its open counts include `accepted-risk`, as `sdlc-gate` counts them.
 
 **YAML without a YAML library.** Python's standard library has no YAML parser, so `scripts/yaml_subset.py` reads the subset that the `.sdlc` files and the catalog use (spec decision 1). It fails closed: anchors, tags, multi-line plain values, tabs, duplicate keys, and values that YAML parsers read differently (`yes`, `on`, `012`, `1e3`, `1:30`) are errors with a line number, so quote them. Dates such as `2027-02-28` stay strings. CI checks that PyYAML reads the catalog and the test fixtures exactly the same way.
 

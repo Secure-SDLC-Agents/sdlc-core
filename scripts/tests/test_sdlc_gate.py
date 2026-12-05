@@ -246,6 +246,23 @@ class GateTest(unittest.TestCase):
         self.assertEqual(result["verdict"], "fail")
         self.assertIn(".sdlc/findings/sdlc.json has errors", result["reasons"][-1])
 
+    def test_core_accepted_risk_counts_as_open(self):
+        core = findings_file(finding(id="CORE-F-00000000000a", control="CORE-003", status="accepted-risk"))
+        code, result = self.gate(state=IMPLEMENTATION_STATE, findings={"sdlc.json": core})
+        self.assertEqual(result["findings"]["core_open"]["high"], 1)
+        self.assertEqual(result["findings"]["blocking_total"], 0)
+
+    def test_exception_for_a_core_gate_control_finding_is_invalid(self):
+        # As for any findings file: the gate's own controls cannot be accepted through a finding.
+        core = findings_file(finding(id="CORE-F-00000000000a", control="CORE-002", title="Instruction to AI agents"))
+        code, result = self.gate(state=IMPLEMENTATION_STATE, findings={"sdlc.json": core},
+                                 exceptions=exceptions_yaml(exception("finding: CORE-F-00000000000a")))
+        self.assertEqual(result["exceptions"][0]["status"], "invalid")
+        self.assertEqual(self.statuses(result)["CORE-005"], "fail")
+        self.assertIn("belongs to CORE-002, one of the gate's own controls", self.control(result, "CORE-005")["reason"])
+        self.assertEqual(self.statuses(result)["CORE-002"], "pass")
+        self.assertFalse(any("CORE-F-00000000000a" in warning for warning in result["warnings"]))
+
     # --- CORE-001, CORE-002, CORE-004, CORE-006 ---------------------------------------------
 
     def test_core_001_needs_the_inception_approval(self):

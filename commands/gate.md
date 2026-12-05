@@ -75,7 +75,7 @@ EOF
 - `audit`: the auditor's `scanned` list and `findings`, unchanged. Leave `audit` out if the auditor did not run.
 
 Then:
-- Exit 0: build the report's core findings from its `changes` (IDs added, reopened, updated, unchanged and fixed) and its `findings` list (titles, locations, status). Show its `warnings`.
+- Exit 0: build the report's core findings from its `changes` (IDs added, reopened, updated, unchanged and fixed) and its `findings` list: titles, locations and status of the findings this run reported or closed, at most 100 (`findings_total` gives the number). Show its `warnings`.
 - Exit 1: show its `errors`, and put the auditor's findings in the report without IDs. Never reword the input to get past a refusal of secret-like text.
 - These findings record the verdict and never change it. `sdlc-gate` does not count them as blocking.
 

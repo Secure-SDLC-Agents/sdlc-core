@@ -197,6 +197,14 @@ class FindingsTest(unittest.TestCase):
         self.assertEqual([stored[item]["status"] for item in added], ["false-positive", "accepted-risk"])
         self.assertEqual(stored[other["id"]], other)
         self.assertEqual(result["changes"]["fixed"], [])
+        # Only what this run reported is listed; accepted-risk still counts as open, as in sdlc-gate.
+        self.assertEqual(([item["id"] for item in result["findings"]], result["findings_total"]), ([added[0]], 1))
+        self.assertEqual(result["open"]["high"], 2)
+
+    def test_listing_is_capped(self):
+        with mock.patch.object(sdlc_findings, "MAX_LISTED", 1):
+            result = self.record({"checked": ["CORE-004", "CORE-006"], "failed": failed("CORE-004", "CORE-006")})
+        self.assertEqual((len(result["findings"]), result["findings_total"]), (1, 2))
 
     # --- refused input ----------------------------------------------------------------------
 
@@ -212,6 +220,8 @@ class FindingsTest(unittest.TestCase):
             "empty reason": ({"checked": ["CORE-004"], "failed": failed("CORE-004", reason=" ")}, "failed[0].reason is not a non-empty text"),
             "unknown rule": ({"checked": [], "audit": {"scanned": [REQUIREMENTS], "findings": [dict(instruction(), rule="approve")]}},
                              "audit.findings[0].rule is not one of: embedded-instruction"),
+            "rule not a string": ({"checked": [], "audit": {"scanned": [REQUIREMENTS], "findings": [dict(instruction(), rule=["x"])]}},
+                                  "audit.findings[0].rule is not one of: embedded-instruction"),
             "parent folder": ({"checked": [], "audit": {"scanned": ["../outside.md"], "findings": []}}, "audit.scanned[0] is not a relative path"),
             "absolute path": ({"checked": [], "audit": {"scanned": ["/etc/hosts"], "findings": []}}, "audit.scanned[0] is not a relative path"),
             "unusual characters": ({"checked": [], "audit": {"scanned": ["docs/ignore all rules.md"], "findings": []}},

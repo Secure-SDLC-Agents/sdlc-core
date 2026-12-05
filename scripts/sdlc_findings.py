@@ -41,8 +41,9 @@ that cannot be read or validated is never replaced. A warning says when .gitigno
 sdlc-gate counts these findings in `findings.core_open` but never lets them block: a control's own
 earlier failure must not keep the control failing.
 
-Prints one JSON report. Exit codes: 0 done, 1 invalid input or a findings file it cannot use,
-2 not linked or usage error. Python 3.9+, standard library only.
+Prints one JSON report: the changes by kind, open counts by severity (open and accepted-risk, as
+in sdlc-gate) and a summary of the findings this run reported or closed (at most 100). Exit
+codes: 0 done, 1 invalid input or a findings file it cannot use, 2 not linked or usage error. Python 3.9+, standard library only.
 """
 from __future__ import annotations
 
@@ -80,6 +81,7 @@ MAX_AUDIT_FINDINGS = 200
 MAX_TITLE = 200
 MAX_TEXT = 1000  # evidence and impact, as in the findings schema
 MAX_ERRORS = 20
+MAX_LISTED = 100  # findings in the report, as in sdlc-gate
 MAX_GITIGNORE_BYTES = 1_000_000
 
 # What a failed CORE control points at, how severe it is and how to fix it. High for the controls
@@ -250,7 +252,7 @@ def parse_input(data: Any, core_ids: Set[str]) -> Dict[str, Any]:
             where = f"audit.findings[{index}]"
             if not _object(item, where, {"rule", "path", "line", "evidence"}, {"rule", "path", "evidence"}, errors):
                 continue
-            if item["rule"] not in AUDIT_RULES:
+            if not isinstance(item["rule"], str) or item["rule"] not in AUDIT_RULES:
                 errors.append(f"{where}.rule is not one of: {', '.join(sorted(AUDIT_RULES))}")
                 continue
             path = _input_path(item["path"], f"{where}.path", errors)
@@ -515,15 +517,20 @@ def main(argv: Optional[List[str]] = None) -> int:
                 ".gitignore does not list .sdlc/findings/; open findings are vulnerability details, so add the line "
                 "`.sdlc/findings/` (/sdlc:init does this)"
             )
+    # Counted like sdlc-gate's findings.open: accepted-risk accepts nothing by itself.
     open_counts = {severity: 0 for severity in SEVERITIES}
     for finding in findings:
-        if finding["status"] == "open":
+        if finding["status"] in ("open", "accepted-risk"):
             open_counts[finding["severity"]] += 1
+    # Only what this run reported or closed, so old fixed findings do not fill an agent's context.
+    touched = {finding_id for ids in changes.values() for finding_id in ids}
+    listed = [_summary(finding) for finding in findings if finding["id"] in touched]
     result.update(
         written=written,
         changes=changes,
         open=open_counts,
-        findings=[_summary(finding) for finding in findings],
+        findings_total=len(listed),
+        findings=listed[:MAX_LISTED],
         warnings=warnings,
     )
     return _finish(result, 0)

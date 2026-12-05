@@ -15,8 +15,10 @@ whatever its control's scope, unless a valid or expiring exception targets the f
 control.
 
 Core's own findings (.sdlc/findings/sdlc.json, written by sdlc-findings) record the results of the
-CORE controls and the coverage auditor. They are counted in `findings.core_open` and never block:
-a control's own earlier failure must not keep it failing. A broken file still fails the gate.
+CORE controls and the coverage auditor. They are counted in `findings.core_open` (open and
+accepted-risk, like `findings.open`) and never block: a control's own earlier failure must not keep
+it failing. An exception for one of them accepts nothing; one for a finding of the gate's own
+controls is invalid, as for any other findings file. A broken file still fails the gate.
 
 Control status (spec section 5):
 - `not-applicable` and `pending`: the control's scope from sdlc-controls is `not-applicable` or
@@ -55,7 +57,7 @@ import json
 import sys
 from datetime import date
 from pathlib import Path, PurePosixPath
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import risk_exceptions
 import sdlc_controls
@@ -203,14 +205,15 @@ def _location(finding: Dict[str, Any]) -> Dict[str, Any]:
 
 def classify_findings(
     findings_files: List[Tuple[str, Dict[str, Any]]], level: str, accepting: List[Dict[str, Any]],
-    core_ids: Optional[Set[str]] = None,
+    core_findings: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Split findings into blocking, accepted (blocking but covered by an exception) and the rest.
 
-    `core_ids` are the ids in core's own findings file, which is left out of `findings_files`: an
-    exception that targets one of them gets its own warning, because it accepts nothing.
+    `core_findings` maps the ids in core's own findings file, which is left out of `findings_files`,
+    to their findings. An exception that targets one of them accepts nothing: it is rejected like
+    any other exception for a gate control's finding, and gets a warning otherwise.
     """
-    core_ids = core_ids or set()
+    core_findings = core_findings or {}
     by_finding: Dict[str, Dict[str, Any]] = {}
     by_control: Dict[str, Dict[str, Any]] = {}
     for item in accepting:
@@ -261,7 +264,10 @@ def classify_findings(
                 entry["exception"] = exception["id"]
                 accepted.append(entry)
     for target, item in by_finding.items():
-        if target in core_ids:
+        core = core_findings.get(target)
+        if core is not None and core["status"] not in closed and core.get("control") in risk_exceptions.GATE_CONTROLS:
+            rejected.append((item, core))
+        elif core is not None:
             warnings.append(
                 f"{item['id']} targets finding {target} in {CORE_FINDINGS_FILE}; core findings record control results "
                 "and never block, so the exception accepts nothing. Target the control instead"
@@ -345,13 +351,13 @@ def evaluate(
     # Core's own findings repeat control results; letting them block would keep a fixed control failing.
     core_files = [data for file, data in loaded["findings"] if file == CORE_FINDINGS_FILE]
     others = [(file, data) for file, data in loaded["findings"] if file != CORE_FINDINGS_FILE]
-    core_ids = {finding["id"] for data in core_files for finding in data["findings"]}
-    findings = classify_findings(others, level, accepting, core_ids)
+    core_findings = {finding["id"]: finding for data in core_files for finding in data["findings"]}
+    findings = classify_findings(others, level, accepting, core_findings)
+    # Counted like findings.open: accepted-risk accepts nothing by itself, so it stays open.
     core_open = {severity: 0 for severity in SEVERITIES}
-    for data in core_files:
-        for finding in data["findings"]:
-            if finding["status"] == "open":
-                core_open[finding["severity"]] += 1
+    for finding in core_findings.values():
+        if finding["status"] in ("open", "accepted-risk"):
+            core_open[finding["severity"]] += 1
     for item, finding in findings["rejected"]:
         item["status"] = "invalid"
         item["errors"].append(
