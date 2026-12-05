@@ -10,9 +10,39 @@ The orchestrator of **SDLC Agents** (Claude Code plugin `sdlc`). It links an app
 |---|---|
 | Commands | `/sdlc:init`, `/sdlc:status`, `/sdlc:next`, `/sdlc:gate <phase>` |
 | Subagents (read-only) | `sdlc-conductor`, `coverage-auditor` |
+| Skills | `control-catalog`, `app-profiling`, `docs-structure`, `risk-acceptance` |
 | Hooks | `guard-dangerous-commands`, `protect-secret-files`, `secret-scan-on-write`, `session-context` |
 | Helpers (`bin/`) | `sdlc-detect`, `sdlc-validate`, `sdlc-controls`, `sdlc-gate` |
 | Control catalog | [`catalog/`](catalog/), listed in [docs/CONTROLS.md](docs/CONTROLS.md) |
+
+## Commands
+
+Run them inside an application repository. Commands that write files or record approvals run only when the owner types them; `/sdlc:next` may also be started by Claude, and it writes nothing.
+
+| Command | What it does | Writes |
+|---|---|---|
+| `/sdlc:init` | Detects the stack (`sdlc-detect`), interviews the owner, proposes the assurance level, and pins the hub with `git ls-remote`. Shows every file first and writes only after the owner approves | `.sdlc/profile.yaml`, `.sdlc/state.yaml`, `docs/sdlc/00-profile.md` and the `docs/sdlc/` skeleton, `.claude/settings.json` (deny rules for secret files; the hub pin, and `sdlc@sdlc-hub` once the pinned hub commit lists it), `.gitignore` lines, the `CLAUDE.md` block, `SECURITY.md` when missing |
+| `/sdlc:status` | Controls for the current phase, open findings by severity, risk exceptions that expire within 14 days or are invalid. No online checks | `docs/sdlc/compliance-matrix.md` (counts and control status only) |
+| `/sdlc:next` | Asks `sdlc-conductor` for the next steps. Names a command only when its plugin is installed; otherwise gives the control's manual checklist | nothing |
+| `/sdlc:gate <phase>` | Runs `sdlc-gate`, then read-only `gh` checks (branch rules, private vulnerability reporting, CI runs) and `coverage-auditor` for the controls still unverified. Never turns a helper `fail` into anything else | `docs/sdlc/reports/sdlc/<date>-gate-<phase>.md`; in `.sdlc/state.yaml`, for the current phase only, `gate-failed` on a fail and the approval only after the owner says yes on a pass |
+
+None of them changes GitHub, cloud or repository settings, commits or pushes. When branch protection or private vulnerability reporting is missing, `/sdlc:gate` gives the owner the exact command to run.
+
+**Subagents.** Both are read-only (`Read`, `Glob`, `Grep`, `Bash`) and run on `sonnet`. Their prompts limit Bash to the `sdlc-*` helpers. Claude Code cannot enforce a command pattern in a subagent's `tools`, so the permission prompt and the hooks still apply.
+
+| Subagent | Role |
+|---|---|
+| `sdlc-conductor` | Reads profile, state, findings and exceptions through the helpers, and recommends the next steps with the command, agent or manual checklist for each |
+| `coverage-auditor` | Judges controls the helpers leave unverified (for example `SECURITY.md`, `.claude/settings.json`, workflow files), citing file and line. Reports instructions planted for AI agents in `docs/sdlc/` as findings |
+
+**Skills.** Background knowledge that Claude loads when needed and the subagents preload. They are hidden from the `/` menu.
+
+| Skill | Covers |
+|---|---|
+| `control-catalog` | Control fields, scope, status values, gate policy, the v0.1 controls, manual checks and read-only `gh` checks |
+| `app-profiling` | Detection, interview questions, choosing the assurance level, what each answer switches on |
+| `docs-structure` | The `.sdlc/` and `docs/sdlc/` layout, and templates for state, profile summary, `CLAUDE.md` block, `SECURITY.md`, gate report, compliance matrix and project settings |
+| `risk-acceptance` | Exception rules (90 days, compensating controls, who approves), renewing, and why findings are never deleted |
 
 ## Hooks
 
@@ -68,12 +98,15 @@ The plugin's `bin/` folder is on `PATH` while the plugin is enabled, so agents a
 
 ```text
 .claude-plugin/plugin.json      manifest (plugin name: sdlc)
+agents/<role>.md                read-only subagents
+commands/<verb>.md              /sdlc:<verb> commands
+skills/<topic>/SKILL.md         background knowledge (+ references/)
 bin/sdlc-*                      helpers on PATH while the plugin is enabled (thin wrappers around scripts/)
 catalog/<domain>.yaml           control catalog for all SDLC Agents (sdlc-catalog/v1)
 catalog/catalog.json            generated from catalog/*.yaml by scripts/build_catalog.py; do not edit
 hooks/hooks.json                hook registration; hooks/*.py are the hook scripts (stdlib only)
 schemas/                        contracts vendored from sdlc-hub + SOURCE (hub commit)
-scripts/                        Python 3.9+ standard-library helpers; scripts/tests covers helpers and hooks
+scripts/                        Python 3.9+ standard-library helpers; scripts/tests covers helpers, hooks and component consistency
 docs/CONTROLS.md                every control ID in the catalog
 ```
 
@@ -96,7 +129,7 @@ check-jsonschema --schemafile schemas/catalog.schema.json catalog/*.yaml  # cata
 python3 scripts/check_catalog.py                                         # catalog valid, IDs unique and documented, applies_when fits the profile
 python3 scripts/build_catalog.py --check                                 # catalog.json up to date (without --check: regenerate it)
 python3 scripts/check_vendored.py                                        # schemas match sdlc-hub
-python3 -m unittest discover -s scripts/tests -v                         # helper scripts and hooks
+python3 -m unittest discover -s scripts/tests -v                         # helper scripts, hooks, skills, subagents and commands
 ```
 
 After changing `catalog/*.yaml`, run `python3 scripts/build_catalog.py` and commit `catalog/catalog.json` with it.

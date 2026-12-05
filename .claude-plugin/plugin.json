@@ -18,6 +18,9 @@
     "control-catalog"
   ],
   "network": {
-    "hosts": []
+    "hosts": [
+      "github.com",
+      "api.github.com"
+    ]
   }
 }
