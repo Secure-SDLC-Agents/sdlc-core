@@ -37,8 +37,11 @@ All notable changes to this plugin are documented here. The format follows [Keep
   - `/sdlc:next` writes nothing;
   - pre-approved tools are limited to reading and the `sdlc-*` helpers, so every write and every `gh` call goes through the permission prompt.
 - `scripts/tests/test_components.py`: frontmatter, section order, read-only tools, helper names, control IDs, links, and the YAML and JSON examples checked against the schemas and gate rules.
+- `bin/sdlc-findings`: writes core's own findings to `.sdlc/findings/sdlc.json` (failed CORE controls and planted instructions) with stable fingerprint IDs and fixed severities. It never deletes a finding, marks a finding `fixed` only when its control was checked or its file scanned again, keeps the owner's `accepted-risk` and `false-positive` marks, refuses secret-like text and unusual paths, and writes atomically.
+- `/sdlc:status` and `/sdlc:gate` record core findings through `sdlc-findings` and pre-approve `Bash(sdlc-findings *)`. The coverage auditor checks every Markdown file directly under `docs/sdlc/` and returns its planted-instruction results with the list of files it checked.
 
 ### Changed
+- `sdlc-gate` leaves `.sdlc/findings/sdlc.json` out of the blocking findings and reports its open findings in `findings.core_open`, so a control's own earlier failure never keeps it failing. An exception that targets one of those findings accepts nothing: it gets a warning, or is invalid (CORE-005 fails) when the finding belongs to one of the gate's own controls.
 - `scripts/check_catalog.py` reads the catalog with the YAML-subset parser (the regular expression missed quoted IDs), validates it against the catalog schema and checks every `applies_when` against the profile schema.
 - CI pins the zizmor version (1.33.1) instead of using the action's default `latest`.
 - `sdlc-validate` also rejects a risk exception approved after today, and one that targets the gate's own controls (CORE-001, CORE-002, CORE-005).

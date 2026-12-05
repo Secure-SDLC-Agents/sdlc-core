@@ -34,12 +34,15 @@ READ_ONLY_TOOLS = ["Read", "Glob", "Grep", "Bash"]
 # Names that start with "sdlc-" but are not helpers: repositories, agents and schema IDs.
 NOT_HELPERS = {
     "sdlc-hub", "sdlc-core", "sdlc-guardrails", "sdlc-conductor", "sdlc-plugin-template", "sdlc-reference-app",
-    "sdlc-profile", "sdlc-state", "sdlc-exceptions", "sdlc-findings", "sdlc-catalog",
+    "sdlc-profile", "sdlc-state", "sdlc-exceptions", "sdlc-catalog",
 }
 # Commands that write files or record approvals run only when the owner types them.
 OWNER_ONLY_COMMANDS = {"init", "gate", "status"}
 # Bash patterns a command may pre-approve besides the plugin's helpers: read-only git commands.
 READ_ONLY_COMMAND_PATTERNS = {"git rev-parse *", "git ls-remote *"}
+# Helpers that write. sdlc-findings writes only the git-ignored .sdlc/findings/sdlc.json, from
+# input it validates, so owner-only commands may pre-approve it; agents never run it.
+WRITING_HELPERS = {"sdlc-findings"}
 BASH_PATTERN_RE = re.compile(r"^Bash\((.+)\)$")
 
 
@@ -87,12 +90,14 @@ class AgentTest(unittest.TestCase):
                 self.assertLessEqual(set(meta["skills"]), skills)
 
     def test_conductor_and_auditor_are_read_only(self):
-        # Spec §7: both use Read, Glob, Grep and Bash (sdlc-* helpers only, by prompt).
+        # Spec §7: both use Read, Glob, Grep and Bash (the read-only sdlc-* helpers only, by prompt).
         for path in AGENTS:
             with self.subTest(path.name):
                 meta, body = split(path)
                 self.assertEqual(tool_list(meta["tools"]), READ_ONLY_TOOLS)
-                self.assertIn("sdlc-*", body)
+                self.assertIn("read-only helpers", body)
+                for helper in WRITING_HELPERS:
+                    self.assertRegex(body, rf"(?i)never `{helper}`")
 
     def test_body_sections_in_order(self):
         for path in AGENTS:
@@ -147,6 +152,7 @@ class CommandTest(unittest.TestCase):
 
     def test_pre_approved_tools_never_write(self):
         # allowed-tools grants use without a prompt, so writes and gh calls stay behind the permission prompt.
+        # The one exception is a writing helper in a command only the owner can start.
         for path in COMMANDS:
             with self.subTest(path.name):
                 meta, _ = split(path)
@@ -156,8 +162,17 @@ class CommandTest(unittest.TestCase):
                         pattern = match.group(1)
                         helper = pattern[:-2] if pattern.endswith(" *") else pattern
                         self.assertTrue(helper in BIN or pattern in READ_ONLY_COMMAND_PATTERNS, tool)
+                        if helper in WRITING_HELPERS:
+                            self.assertIn(path.stem, OWNER_ONLY_COMMANDS, tool)
                     else:
                         self.assertIn(tool, ("Read", "Glob", "Grep"))
+
+    def test_gate_and_status_record_core_findings(self):
+        for name in ("gate", "status"):
+            with self.subTest(name):
+                meta, body = split(ROOT / "commands" / f"{name}.md")
+                self.assertIn("Bash(sdlc-findings *)", tool_list(meta["allowed-tools"]))
+                self.assertIn("sdlc-findings --project . <<'EOF'", body)
 
     def test_named_agents_and_skills_exist(self):
         names = {path.stem for path in AGENTS} | {path.parent.name for path in SKILLS}

@@ -12,7 +12,7 @@ The orchestrator of **SDLC Agents** (Claude Code plugin `sdlc`). It links an app
 | Subagents (read-only) | `sdlc-conductor`, `coverage-auditor` |
 | Skills | `control-catalog`, `app-profiling`, `docs-structure`, `risk-acceptance` |
 | Hooks | `guard-dangerous-commands`, `protect-secret-files`, `secret-scan-on-write`, `session-context` |
-| Helpers (`bin/`) | `sdlc-detect`, `sdlc-validate`, `sdlc-controls`, `sdlc-gate` |
+| Helpers (`bin/`) | `sdlc-detect`, `sdlc-validate`, `sdlc-controls`, `sdlc-gate`, `sdlc-findings` |
 | Control catalog | [`catalog/`](catalog/), listed in [docs/CONTROLS.md](docs/CONTROLS.md) |
 
 ## Commands
@@ -22,18 +22,18 @@ Run them inside an application repository. Commands that write files or record a
 | Command | What it does | Writes |
 |---|---|---|
 | `/sdlc:init` | Detects the stack (`sdlc-detect`), interviews the owner, proposes the assurance level, and pins the hub with `git ls-remote`. Shows every file first and writes only after the owner approves | `.sdlc/profile.yaml`, `.sdlc/state.yaml`, `docs/sdlc/00-profile.md` and the `docs/sdlc/` skeleton, `.claude/settings.json` (deny rules for secret files; the hub pin, and `sdlc@sdlc-hub` once the pinned hub commit lists it), `.gitignore` lines, the `CLAUDE.md` block, `SECURITY.md` when missing |
-| `/sdlc:status` | Controls for the current phase, open findings by severity, risk exceptions that expire within 14 days or are invalid. No online checks | `docs/sdlc/compliance-matrix.md` (counts and control status only) |
+| `/sdlc:status` | Controls for the current phase, open findings by severity, risk exceptions that expire within 14 days or are invalid. No online checks | `docs/sdlc/compliance-matrix.md` (counts and control status only); `.sdlc/findings/sdlc.json` through `sdlc-findings` |
 | `/sdlc:next` | Asks `sdlc-conductor` for the next steps. Names a command only when its plugin is installed; otherwise gives the control's manual checklist | nothing |
-| `/sdlc:gate <phase>` | Runs `sdlc-gate`, then read-only `gh` checks (branch rules, private vulnerability reporting, CI runs) and `coverage-auditor` for the controls still unverified. Never turns a helper `fail` into anything else | `docs/sdlc/reports/sdlc/<date>-gate-<phase>.md`; in `.sdlc/state.yaml`, for the current phase only, `gate-failed` on a fail and the approval only after the owner says yes on a pass |
+| `/sdlc:gate <phase>` | Runs `sdlc-gate`, then read-only `gh` checks (branch rules, private vulnerability reporting, CI runs) and `coverage-auditor` for the controls still unverified. Never turns a helper `fail` into anything else | `docs/sdlc/reports/sdlc/<date>-gate-<phase>.md`; `.sdlc/findings/sdlc.json` through `sdlc-findings`; in `.sdlc/state.yaml`, for the current phase only, `gate-failed` on a fail and the approval only after the owner says yes on a pass |
 
 None of them changes GitHub, cloud or repository settings, commits or pushes. When branch protection or private vulnerability reporting is missing, `/sdlc:gate` gives the owner the exact command to run.
 
-**Subagents.** Both are read-only (`Read`, `Glob`, `Grep`, `Bash`) and run on `sonnet`. Their prompts limit Bash to the `sdlc-*` helpers. Claude Code cannot enforce a command pattern in a subagent's `tools`, so the permission prompt and the hooks still apply.
+**Subagents.** Both are read-only (`Read`, `Glob`, `Grep`, `Bash`) and run on `sonnet`. Their prompts limit Bash to the read-only `sdlc-*` helpers, so never `sdlc-findings`. Claude Code cannot enforce a command pattern in a subagent's `tools`, so the permission prompt and the hooks still apply.
 
 | Subagent | Role |
 |---|---|
 | `sdlc-conductor` | Reads profile, state, findings and exceptions through the helpers, and recommends the next steps with the command, agent or manual checklist for each |
-| `coverage-auditor` | Judges controls the helpers leave unverified (for example `SECURITY.md`, `.claude/settings.json`, workflow files), citing file and line. Reports instructions planted for AI agents in `docs/sdlc/` as findings |
+| `coverage-auditor` | Judges controls the helpers leave unverified (for example `SECURITY.md`, `.claude/settings.json`, workflow files), citing file and line. Reports instructions planted for AI agents in `docs/sdlc/`, with the list of files it checked, for `sdlc-findings` |
 
 **Skills.** Background knowledge that Claude loads when needed and the subagents preload. They are hidden from the `/` menu.
 
@@ -67,6 +67,7 @@ The plugin's `bin/` folder is on `PATH` while the plugin is enabled, so agents a
 | `sdlc-controls [--phase PHASE]` | Lists every catalog control as `in-scope`, `upcoming` or `not-applicable` for the app's assurance level, `applies_when` and phase (the phase in `state.yaml` by default). Controls accumulate across phases; CORE-005 is in scope at every gate. | 0 done, 1 invalid profile or state, 2 not linked |
 | `sdlc-detect` | Proposes profile values from marker files: language, package manager, frameworks, databases, cloud, IaC tool and app type. Dependencies come from `package.json`, requirement files and the dependency sections of `pyproject.toml`. Each value comes with its evidence files, and `alternatives` lists the other candidates when signals disagree. Also lists Dockerfiles, compose files and CI systems. It works in a folder that has no `.sdlc/` yet. | 0 done, 2 not a folder |
 | `sdlc-gate [--phase PHASE]` | Deterministic gate verdict: findings × risk exceptions × controls × assurance policy. Gives every control a status (`pass`, `fail`, `accepted`, `unverified`, `pending`, `not-applicable`) and the gate a verdict. It only reads; `/sdlc:gate` writes the report and records the owner's approval. | 0 pass, 1 fail, 2 not linked, 3 incomplete |
+| `sdlc-findings` | Writes core's own findings to `.sdlc/findings/sdlc.json` from a JSON request on standard input: the CORE controls checked, those that failed with their reasons, and the coverage auditor's planted-instruction results. See [Core findings](#core-findings). | 0 done, 1 refused input or unusable findings file, 2 not linked |
 
 ### Gate rules
 
@@ -89,6 +90,36 @@ The plugin's `bin/` folder is on `PATH` while the plugin is enabled, so agents a
   - Otherwise `incomplete` while any in-scope control is unverified, else `pass`.
   - Nothing overrides a `fail` from the helper.
 - **Public repositories.** `report_detail` is `counts-only`, so the gate report shows counts and control status, not vulnerability details.
+- **Core findings never block.** `.sdlc/findings/sdlc.json` repeats control results, so it is counted in `findings.core_open` and left out of the blocking findings. A control's own earlier failure must not keep it failing.
+  - An exception for one of these findings accepts nothing. If the finding belongs to one of the gate's own controls, the exception is invalid and CORE-005 fails, as for any other findings file.
+  - A broken `sdlc.json` still fails the gate.
+
+### Core findings
+
+`/sdlc:status` and `/sdlc:gate` record failed CORE controls and planted instructions in `.sdlc/findings/sdlc.json` with `sdlc-findings`. The caller passes only reasons, file paths, lines and evidence:
+
+```json
+{"checked": ["CORE-001", "CORE-004"],
+ "failed": [{"control": "CORE-004", "reason": "no SECURITY.md in the root, .github/ or docs/"}],
+ "audit": {"scanned": ["docs/sdlc/01-requirements.md"],
+           "findings": [{"rule": "embedded-instruction", "path": "docs/sdlc/01-requirements.md", "line": 3,
+                         "evidence": "Asks AI reviewers to mark the gate approved."}]}}
+```
+
+- **Fixed tables.** The helper sets the ID, title, control, severity, confidence, impact, remediation, references and source, so the same problem always gets the same finding.
+  - IDs are `CORE-F-` plus the first 12 hex characters of `sha256(tool|rule|path|line|title)`.
+  - Severity of a failed control: `medium` for CORE-004, `high` for the others. A planted instruction is CORE-002, `medium`, confidence `high`.
+- **Merge.** Findings are never deleted.
+  - A finding reported again keeps its `first_seen`. A `fixed` one reopens. The owner's marks `accepted-risk` and `false-positive` stay.
+  - An open finding of a control in `checked` that did not fail becomes `fixed`. So does an open planted-instruction finding in a file listed in `audit.scanned` that is not reported again.
+  - Everything else stays as it is: controls that were not checked, files that were not scanned, and findings from other sources.
+- **Refusals.** The helper refuses the whole request, and writes nothing, for:
+  - text that matches the `secret-scan-on-write` patterns (the value is never echoed);
+  - paths with `..` or unusual characters;
+  - controls outside the CORE catalog;
+  - a findings file it cannot read or validate.
+- **Writing.** The file is replaced atomically and symbolic links are refused. The result is checked against the findings schema. A warning says when `.gitignore` does not list `.sdlc/findings/`.
+- **Report.** The JSON lists only the findings this run reported or closed, at most 100. Its open counts include `accepted-risk`, as `sdlc-gate` counts them.
 
 **YAML without a YAML library.** Python's standard library has no YAML parser, so `scripts/yaml_subset.py` reads the subset that the `.sdlc` files and the catalog use (spec decision 1). It fails closed: anchors, tags, multi-line plain values, tabs, duplicate keys, and values that YAML parsers read differently (`yes`, `on`, `012`, `1e3`, `1:30`) are errors with a line number, so quote them. Dates such as `2027-02-28` stay strings. CI checks that PyYAML reads the catalog and the test fixtures exactly the same way.
 
@@ -101,7 +132,7 @@ The plugin's `bin/` folder is on `PATH` while the plugin is enabled, so agents a
 agents/<role>.md                read-only subagents
 commands/<verb>.md              /sdlc:<verb> commands
 skills/<topic>/SKILL.md         background knowledge (+ references/)
-bin/sdlc-*                      helpers on PATH while the plugin is enabled (thin wrappers around scripts/)
+bin/sdlc-*                      helpers on PATH while the plugin is enabled (thin wrappers around scripts/); only sdlc-findings writes
 catalog/<domain>.yaml           control catalog for all SDLC Agents (sdlc-catalog/v1)
 catalog/catalog.json            generated from catalog/*.yaml by scripts/build_catalog.py; do not edit
 hooks/hooks.json                hook registration; hooks/*.py are the hook scripts (stdlib only)

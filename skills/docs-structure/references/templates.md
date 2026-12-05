@@ -172,9 +172,9 @@ Full detail only: a table of blocking and accepted findings (ID, severity, contr
 
 Full detail: ID, target, expiry and status of each exception. Counts-only: the number of valid, expiring and invalid exceptions.
 
-## Auditor findings
+## Core findings
 
-Full detail: severity, control, location and title of each finding from the coverage auditor, including embedded instructions. Counts-only: the number by severity.
+Recorded in `.sdlc/findings/sdlc.json` by `sdlc-findings`: failed CORE controls and instructions planted for AI agents. Full detail: ID, severity, control, location, title and status of each finding this gate reported or marked fixed. Counts-only: the number by severity and status. If `sdlc-findings` refused the input, say so and list the auditor's findings without IDs.
 
 ## Online checks
 

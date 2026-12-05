@@ -50,6 +50,7 @@ Every control has an ID such as `CORE-003`. Its prefix names the domain, and the
 - A blocking finding blocks every gate, whatever its control's phase, until it is fixed or an exception accepts it.
 - The finding status `accepted-risk` accepts nothing by itself. Only `.sdlc/exceptions.yaml` accepts a risk (see the `risk-acceptance` skill).
 - `fixed` and `false-positive` findings never block.
+- Core's own findings (`.sdlc/findings/sdlc.json`) never block: they repeat control results. `sdlc-gate` counts them in `findings.core_open`.
 - CORE-005 is checked at every gate. The gate's own controls (CORE-001, CORE-002, CORE-005) cannot be accepted.
 
 ## Deciding a status
