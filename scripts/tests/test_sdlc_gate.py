@@ -226,6 +226,26 @@ class GateTest(unittest.TestCase):
         code, result = self.implementation_gate(None, exceptions_yaml(exception("finding: APPSEC-F-ffffffffffff")))
         self.assertIn("EXC-001 targets finding APPSEC-F-ffffffffffff, which no findings file contains", result["warnings"][0])
 
+    def test_core_findings_are_counted_but_never_block(self):
+        # sdlc.json records earlier control results; a fixed control must not keep failing on its old finding.
+        core = findings_file(
+            finding(id="CORE-F-00000000000a", control="CORE-002", severity="critical", confidence="high"),
+            finding(id="CORE-F-00000000000b", control="CORE-004", severity="medium", status="fixed"),
+        )
+        clean = self.gate(state=IMPLEMENTATION_STATE)[1]
+        code, result = self.gate(state=IMPLEMENTATION_STATE, findings={"sdlc.json": core},
+                                 exceptions=exceptions_yaml(exception("finding: CORE-F-00000000000b")))
+        self.assertEqual(self.statuses(result)["CORE-002"], "pass")
+        self.assertEqual(result["findings"]["blocking_total"], 0)
+        self.assertEqual(result["findings"]["open"], clean["findings"]["open"])
+        self.assertEqual(result["findings"]["core_open"], {"critical": 1, "high": 0, "medium": 0, "low": 0, "info": 0})
+        self.assertNotIn("CORE-002", " ".join(result["reasons"]))
+        self.assertTrue(any("EXC-001 targets finding CORE-F-00000000000b in .sdlc/findings/sdlc.json" in warning
+                            and "accepts nothing" in warning for warning in result["warnings"]))
+        code, result = self.gate(state=IMPLEMENTATION_STATE, findings={"sdlc.json": "{broken"})
+        self.assertEqual(result["verdict"], "fail")
+        self.assertIn(".sdlc/findings/sdlc.json has errors", result["reasons"][-1])
+
     # --- CORE-001, CORE-002, CORE-004, CORE-006 ---------------------------------------------
 
     def test_core_001_needs_the_inception_approval(self):

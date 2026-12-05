@@ -14,6 +14,10 @@ confidence. A finding counts while its status is `open`, or `accepted-risk` (onl
 whatever its control's scope, unless a valid or expiring exception targets the finding or its
 control.
 
+Core's own findings (.sdlc/findings/sdlc.json, written by sdlc-findings) record the results of the
+CORE controls and the coverage auditor. They are counted in `findings.core_open` and never block:
+a control's own earlier failure must not keep it failing. A broken file still fails the gate.
+
 Control status (spec section 5):
 - `not-applicable` and `pending`: the control's scope from sdlc-controls is `not-applicable` or
   `upcoming`;
@@ -51,12 +55,14 @@ import json
 import sys
 from datetime import date
 from pathlib import Path, PurePosixPath
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import risk_exceptions
 import sdlc_controls
 import sdlc_validate
-from sdlc_files import CATALOG_JSON, PHASES, FileProblem, catalog_controls, load_catalog, safe_path_text, sdlc_dir
+from sdlc_files import (
+    CATALOG_JSON, CORE_FINDINGS_FILE, PHASES, FileProblem, catalog_controls, load_catalog, safe_path_text, sdlc_dir,
+)
 
 BLOCKING_SEVERITIES = {"baseline": ("critical",), "standard": ("critical", "high"), "high": ("critical", "high")}
 SEVERITIES = ("critical", "high", "medium", "low", "info")
@@ -196,9 +202,15 @@ def _location(finding: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def classify_findings(
-    findings_files: List[Tuple[str, Dict[str, Any]]], level: str, accepting: List[Dict[str, Any]]
+    findings_files: List[Tuple[str, Dict[str, Any]]], level: str, accepting: List[Dict[str, Any]],
+    core_ids: Optional[Set[str]] = None,
 ) -> Dict[str, Any]:
-    """Split findings into blocking, accepted (blocking but covered by an exception) and the rest."""
+    """Split findings into blocking, accepted (blocking but covered by an exception) and the rest.
+
+    `core_ids` are the ids in core's own findings file, which is left out of `findings_files`: an
+    exception that targets one of them gets its own warning, because it accepts nothing.
+    """
+    core_ids = core_ids or set()
     by_finding: Dict[str, Dict[str, Any]] = {}
     by_control: Dict[str, Dict[str, Any]] = {}
     for item in accepting:
@@ -249,7 +261,12 @@ def classify_findings(
                 entry["exception"] = exception["id"]
                 accepted.append(entry)
     for target, item in by_finding.items():
-        if target not in seen_ids:
+        if target in core_ids:
+            warnings.append(
+                f"{item['id']} targets finding {target} in {CORE_FINDINGS_FILE}; core findings record control results "
+                "and never block, so the exception accepts nothing. Target the control instead"
+            )
+        elif target not in seen_ids:
             warnings.append(f"{item['id']} targets finding {target}, which no findings file contains; remove it if the finding is fixed")
     order = {severity: index for index, severity in enumerate(SEVERITIES)}
     blocking.sort(key=lambda entry: (order[entry["severity"]], entry["id"]))
@@ -325,7 +342,16 @@ def evaluate(
     assessed = risk_exceptions.assess(loaded["exceptions"], today, catalog_ids) if "exceptions" in loaded else None
     accepting = [item for item in assessed or [] if item["status"] in ("valid", "expiring")]
 
-    findings = classify_findings(loaded["findings"], level, accepting)
+    # Core's own findings repeat control results; letting them block would keep a fixed control failing.
+    core_files = [data for file, data in loaded["findings"] if file == CORE_FINDINGS_FILE]
+    others = [(file, data) for file, data in loaded["findings"] if file != CORE_FINDINGS_FILE]
+    core_ids = {finding["id"] for data in core_files for finding in data["findings"]}
+    findings = classify_findings(others, level, accepting, core_ids)
+    core_open = {severity: 0 for severity in SEVERITIES}
+    for data in core_files:
+        for finding in data["findings"]:
+            if finding["status"] == "open":
+                core_open[finding["severity"]] += 1
     for item, finding in findings["rejected"]:
         item["status"] = "invalid"
         item["errors"].append(
@@ -390,6 +416,7 @@ def evaluate(
             "blocking": findings["blocking"][:MAX_LISTED_FINDINGS],
             "accepted_total": len(findings["accepted"]),
             "accepted": findings["accepted"][:MAX_LISTED_FINDINGS],
+            "core_open": core_open,
         },
         "exceptions": [
             {"id": item["id"], "target": item["target"], "expires_on": item["expires_on"], "status": item["status"],

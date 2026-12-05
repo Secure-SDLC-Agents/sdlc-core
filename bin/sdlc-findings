@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""sdlc-findings: see scripts/sdlc_findings.py. On PATH while the sdlc plugin is enabled."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from sdlc_findings import main  # noqa: E402
+
+sys.exit(main())

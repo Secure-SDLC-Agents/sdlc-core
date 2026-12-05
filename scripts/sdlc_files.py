@@ -22,6 +22,9 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_DIR = PLUGIN_ROOT / "schemas"
 CATALOG_JSON = PLUGIN_ROOT / "catalog" / "catalog.json"
 MAX_JSON_BYTES = 5_000_000
+# Core's own findings, written by sdlc-findings. sdlc-gate counts them but never lets them block.
+CORE_FINDINGS_NAME = "sdlc.json"
+CORE_FINDINGS_FILE = f".sdlc/findings/{CORE_FINDINGS_NAME}"
 
 LEVELS = ("baseline", "standard", "high")
 PHASES = (

@@ -13,7 +13,7 @@ Every linked application keeps its lifecycle data in `.sdlc/` and its evidence i
 ├── profile.yaml             app profile (sdlc-profile/v1)            /sdlc:init
 ├── state.yaml               phases, approvals (sdlc-state/v1)        /sdlc:init, /sdlc:gate
 ├── exceptions.yaml          accepted risks (sdlc-exceptions/v1)      owner, risk-acceptance skill
-└── findings/<plugin>.json   findings (sdlc-findings/v1), git-ignored each plugin
+└── findings/<plugin>.json   findings (sdlc-findings/v1), git-ignored each plugin; core: sdlc.json, via sdlc-findings
 docs/sdlc/
 ├── 00-profile.md            profile summary                           /sdlc:init
 ├── 01-requirements.md       requirements                              architect
