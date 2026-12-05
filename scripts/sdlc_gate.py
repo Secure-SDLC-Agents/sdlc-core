@@ -27,9 +27,13 @@ Checks:
 - CORE-001: the profile is valid, and the inception phase is approved (or this is its gate);
 - CORE-002: every earlier phase is approved or not applicable, and every approved phase names a
   gate report that exists under docs/sdlc/reports/;
-- CORE-004: fails when there is no SECURITY.md in the root, .github/ or docs/; otherwise unverified;
+- CORE-004: never decided here. A local SECURITY.md (root, .github/ or docs/) still needs review of
+  its reporting channel; without one, an organization-wide default policy may still apply, which
+  only an online check can see;
 - CORE-005: every exception is valid (rules in risk_exceptions.py); an error, an expired
-  exception, one that expires within 14 days and one without compensating controls all fail it;
+  exception, one that expires within 14 days and one without compensating controls all fail it.
+  So does an exception for a finding of one of the gate's own controls (CORE-001, CORE-002,
+  CORE-005), which accepts nothing;
 - CORE-006: fails when .claude/settings.json is missing; otherwise unverified.
 
 Verdict: `fail` when a control fails, a blocking finding is not accepted, or an .sdlc file has an
@@ -144,14 +148,17 @@ def check_phases(project: Path, state: Dict[str, Any], phase: str) -> Check:
 
 
 def check_security_policy(project: Path) -> Check:
-    """CORE-004, the part a file check can settle."""
+    """CORE-004: what the files say. Always unverified, because the rest needs an online check."""
     for path in SECURITY_POLICY_PATHS:
         if regular_file(project, path):
             return "unverified", (
                 f"{path} exists; whether it names a private reporting channel, and for a public repository "
                 "whether private vulnerability reporting is on, needs review"
             )
-    return "fail", "no SECURITY.md in the root, .github/ or docs/"
+    return "unverified", (
+        "no SECURITY.md in the root, .github/ or docs/; a default policy from the organization's .github "
+        "repository would also count, which needs an online check (or add one: /sdlc:init writes it)"
+    )
 
 
 def check_agent_settings(project: Path) -> Check:
@@ -205,6 +212,7 @@ def classify_findings(
     open_counts = {severity: 0 for severity in SEVERITIES}
     closed = {"fixed": 0, "false-positive": 0}
     warnings: List[str] = []
+    rejected: List[Tuple[Dict[str, Any], Dict[str, Any]]] = []
     seen_ids = set()
     for file, data in findings_files:
         for finding in data["findings"]:
@@ -215,6 +223,10 @@ def classify_findings(
                 continue
             open_counts[finding["severity"]] += 1
             exception = by_finding.get(finding["id"]) or by_control.get(finding.get("control", ""))
+            if exception is not None and finding.get("control") in risk_exceptions.GATE_CONTROLS:
+                # Only reachable through a finding-level target: control-level ones are already invalid.
+                rejected.append((exception, finding))
+                exception = None
             if status == "accepted-risk" and exception is None:
                 warnings.append(
                     f"{finding['id']} in {file} is marked accepted-risk, but no valid exception covers it; "
@@ -242,7 +254,10 @@ def classify_findings(
     order = {severity: index for index, severity in enumerate(SEVERITIES)}
     blocking.sort(key=lambda entry: (order[entry["severity"]], entry["id"]))
     accepted.sort(key=lambda entry: (order[entry["severity"]], entry["id"]))
-    return {"blocking": blocking, "accepted": accepted, "open": open_counts, "closed": closed, "warnings": warnings, "by_control": by_control}
+    return {
+        "blocking": blocking, "accepted": accepted, "open": open_counts, "closed": closed, "warnings": warnings,
+        "by_control": by_control, "rejected": rejected,
+    }
 
 
 def _needs(verified_by: Dict[str, Any]) -> str:
@@ -310,6 +325,13 @@ def evaluate(
     assessed = risk_exceptions.assess(loaded["exceptions"], today, catalog_ids) if "exceptions" in loaded else None
     accepting = [item for item in assessed or [] if item["status"] in ("valid", "expiring")]
 
+    findings = classify_findings(loaded["findings"], level, accepting)
+    for item, finding in findings["rejected"]:
+        item["status"] = "invalid"
+        item["errors"].append(
+            f"{item['id']}: finding {finding['id']} belongs to {finding['control']}, one of the gate's own controls, "
+            "which cannot be accepted as a risk"
+        )
     checks: Dict[str, Check] = {
         "CORE-001": check_profile(state, phase),
         "CORE-002": check_phases(project, state, phase),
@@ -317,7 +339,6 @@ def evaluate(
         "CORE-005": check_exceptions(exceptions_report, assessed),
         "CORE-006": check_agent_settings(project),
     }
-    findings = classify_findings(loaded["findings"], level, accepting)
     scoped = sdlc_controls.list_controls(catalog, profile, phase)
     controls = [evaluate_control(item, checks, findings) for item in scoped["controls"]]
     in_scope = {control["id"] for control in controls if control["scope"] == "in-scope"}

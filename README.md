@@ -35,7 +35,7 @@ The plugin's `bin/` folder is on `PATH` while the plugin is enabled, so agents a
 |---|---|---|
 | `sdlc-validate [--strict]` | Checks `.sdlc/profile.yaml`, `state.yaml`, `exceptions.yaml` and `findings/*.json` against the vendored schemas. Risk exceptions: unique IDs and at most 90 days from approval to expiry (errors); expired, expiring within 14 days or without compensating controls (warnings; `--strict` counts them as errors). Runs `check-jsonschema` too when it is installed outside the project, within a 60-second budget; its failure counts as an error. | 0 valid, 1 invalid, 2 not linked |
 | `sdlc-controls [--phase PHASE]` | Lists every catalog control as `in-scope`, `upcoming` or `not-applicable` for the app's assurance level, `applies_when` and phase (the phase in `state.yaml` by default). Controls accumulate across phases; CORE-005 is in scope at every gate. | 0 done, 1 invalid profile or state, 2 not linked |
-| `sdlc-detect` | Proposes profile values from marker files: language, package manager, frameworks, databases, cloud, IaC tool and app type. Each value comes with its evidence files, and `alternatives` lists the other candidates when signals disagree. Also lists Dockerfiles, compose files and CI systems. It works in a folder that has no `.sdlc/` yet. | 0 done, 2 not a folder |
+| `sdlc-detect` | Proposes profile values from marker files: language, package manager, frameworks, databases, cloud, IaC tool and app type. Dependencies come from `package.json`, requirement files and the dependency sections of `pyproject.toml`. Each value comes with its evidence files, and `alternatives` lists the other candidates when signals disagree. Also lists Dockerfiles, compose files and CI systems. It works in a folder that has no `.sdlc/` yet. | 0 done, 2 not a folder |
 | `sdlc-gate [--phase PHASE]` | Deterministic gate verdict: findings × risk exceptions × controls × assurance policy. Gives every control a status (`pass`, `fail`, `accepted`, `unverified`, `pending`, `not-applicable`) and the gate a verdict. It only reads; `/sdlc:gate` writes the report and records the owner's approval. | 0 pass, 1 fail, 2 not linked, 3 incomplete |
 
 ### Gate rules
@@ -47,11 +47,12 @@ The plugin's `bin/` folder is on `PATH` while the plugin is enabled, so agents a
 - **Risk exceptions (CORE-005, every gate).** An exception accepts the finding or the control it targets.
   - An exception that breaks a rule, has expired or names no compensating controls accepts nothing.
   - CORE-005 fails on any of those, and also on an exception that expires within 14 days, so the owner renews it before approving the gate.
-  - The gate's own controls (CORE-001, CORE-002, CORE-005) cannot be accepted.
+  - The gate's own controls (CORE-001, CORE-002, CORE-005) cannot be accepted, neither as a control nor through one of their findings.
 - **What the helper checks itself.**
   - CORE-001: the profile is valid and the inception phase is approved.
   - CORE-002: every earlier phase is approved or not applicable, and every approved phase has its gate report under `docs/sdlc/reports/`.
-  - CORE-004 and CORE-006: fail when `SECURITY.md` or `.claude/settings.json` is missing.
+  - CORE-006: fails when `.claude/settings.json` is missing.
+  - CORE-004 stays `unverified`: a local `SECURITY.md` still needs review of its reporting channel, and without one an organization-wide default policy may apply, which only an online check sees.
   - Every other in-scope control without a finding is `unverified`: the coverage auditor, CI results or the owner settle it.
 - **Verdict.**
   - `fail` when a control fails, a blocking finding is not accepted, or an `.sdlc` file has an error. A broken findings file cannot prove that nothing blocks, so the gate fails closed.

@@ -52,10 +52,11 @@ SKIP_DIRS = {
 APP_TYPES = ("web", "api", "worker", "cli", "mobile", "static", "library")
 DATABASES = ("postgresql", "mysql", "mariadb", "sqlite", "mongodb", "redis", "dynamodb", "elasticsearch", "other")
 
-# Manifest file name -> language. Order breaks ties.
+# Manifest file name -> language. Order breaks ties. Requirement files (is_requirements_file) also
+# count as Python manifests and point to pip.
 LANGUAGE_MANIFESTS = (
     ("package.json", "javascript"),
-    ("pyproject.toml", "python"), ("requirements.txt", "python"), ("setup.py", "python"), ("setup.cfg", "python"),
+    ("pyproject.toml", "python"), ("setup.py", "python"), ("setup.cfg", "python"),
     ("Pipfile", "python"),
     ("go.mod", "go"),
     ("pom.xml", "java"), ("build.gradle", "java"), ("build.gradle.kts", "kotlin"),
@@ -74,8 +75,7 @@ SOURCE_EXTENSIONS = {
 PACKAGE_MANAGER_FILES = (
     ("pnpm-lock.yaml", "javascript", "pnpm"), ("yarn.lock", "javascript", "yarn"), ("bun.lock", "javascript", "bun"),
     ("bun.lockb", "javascript", "bun"), ("package-lock.json", "javascript", "npm"), ("npm-shrinkwrap.json", "javascript", "npm"),
-    ("uv.lock", "python", "uv"), ("poetry.lock", "python", "poetry"), ("requirements.txt", "python", "pip"),
-    ("setup.py", "python", "pip"),
+    ("uv.lock", "python", "uv"), ("poetry.lock", "python", "poetry"), ("setup.py", "python", "pip"),
     ("go.mod", "go", "go"),
     ("pom.xml", "java", "maven"), ("build.gradle", "java", "gradle"), ("build.gradle.kts", "kotlin", "gradle"),
     ("Cargo.toml", "rust", "cargo"),
@@ -127,7 +127,11 @@ REQUIREMENT_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,100}")
 # by a version operator, an extra, a marker or the closing quote, so "Django app" does not match.
 PYPROJECT_DEPENDENCY_RE = re.compile(r"[\"']([A-Za-z0-9][A-Za-z0-9._-]{0,100})[ \t]*(?:\[[^\]\"'\n]{0,100}\][ \t]*)?(?=[<>=!~;@\"'])")
 TOML_SECTION_RE = re.compile(r"^[ \t]*\[\[?([^\]\n]{1,200})\]\]?[ \t]*(?:#.*)?$")
-TOML_KEY_RE = re.compile(r"^[ \t]*[\"']?([A-Za-z0-9][A-Za-z0-9._-]{0,100})[\"']?[ \t]*=")
+# A key, bare or quoted, followed by "=" but not "==", so a dependency string such as
+# "fastapi==0.115" inside an array is not read as a key.
+TOML_KEY_RE = re.compile(r"""^[ \t]*(?:([A-Za-z0-9_.-]{1,100})|"([^"\n]{1,100})"|'([^'\n]{1,100})')[ \t]*=(?!=)""")
+REQUIREMENTS_NAME_RE = re.compile(r"requirements[A-Za-z0-9._-]{0,50}\.txt")
+IAC_PREFERENCE = ("terraform", "opentofu", "cdk", "pulumi", "cloudformation")  # breaks ties between equal counts
 CLOUDFORMATION_RE = re.compile(r"AWSTemplateFormatVersion|AWS::Serverless-")
 CI_FILES = {
     ".gitlab-ci.yml": "gitlab-ci", "Jenkinsfile": "jenkins", ".circleci/config.yml": "circleci",
@@ -137,6 +141,31 @@ CI_FILES = {
 
 def _normalise_python(name: str) -> str:
     return re.sub(r"[._]+", "-", name.lower())
+
+
+def is_requirements_file(path: str) -> bool:
+    """requirements.txt, requirements-dev.txt and the like, or any .txt file in a requirements/ folder."""
+    parts = PurePosixPath(path).parts
+    if REQUIREMENTS_NAME_RE.fullmatch(parts[-1]):
+        return True
+    return len(parts) > 1 and parts[-2] == "requirements" and parts[-1].endswith(".txt")
+
+
+def _shallow_first(paths: Iterable[str]) -> List[str]:
+    """Root files first, then deeper ones: a limit on how many files are read keeps the root."""
+    return sorted(paths, key=lambda path: (path.count("/"), path))
+
+
+def _toml_key(line: str) -> Optional[str]:
+    match = TOML_KEY_RE.match(line)
+    return next((group for group in match.groups() if group), None) if match else None
+
+
+def _dependency_context(section: str, key: Optional[str]) -> bool:
+    """True where pyproject.toml declares dependencies (PEP 621, PEP 735, Poetry, PDM and others)."""
+    if section in ("project.optional-dependencies", "dependency-groups") or section.endswith("dependencies"):
+        return True
+    return key is not None and (key == "dependencies" or key.endswith("-dependencies"))
 
 
 class Scan:
@@ -184,7 +213,11 @@ class Scan:
             self.by_name.setdefault(PurePosixPath(path).name, []).append(path)
 
     def named(self, *names: str) -> List[str]:
-        return sorted(path for name in names for path in self.by_name.get(name, []))
+        """Files with one of these names, root first."""
+        return _shallow_first(path for name in names for path in self.by_name.get(name, []))
+
+    def requirement_files(self) -> List[str]:
+        return _shallow_first(path for path in self.files if is_requirements_file(path))
 
 
 class Detection:
@@ -194,7 +227,7 @@ class Detection:
         self.evidence: Dict[str, List[str]] = {}
         self.alternatives: Dict[str, List[str]] = {}
         self.warnings: List[str] = []
-        self.unlisted = 0
+        self.unlisted: Set[str] = set()
         self.frameworks: Dict[str, Set[str]] = {}  # name -> files
         self.databases: Dict[str, Set[str]] = {}
         self.package_bins: List[str] = []
@@ -210,7 +243,7 @@ class Detection:
             if safe_path_text(path):
                 result.append(path)
             else:
-                self.unlisted += 1
+                self.unlisted.add(path)
         return result[:MAX_LISTED_PATHS]
 
     def read(self, relative: str) -> Optional[str]:
@@ -258,8 +291,7 @@ class Detection:
                     self.package_managers_declared.setdefault(manager, set()).add(path)
 
     def read_python_manifests(self) -> None:
-        paths = [path for path in self.scan.files if re.fullmatch(r"requirements[A-Za-z0-9._-]{0,50}\.txt", PurePosixPath(path).name)]
-        for path in paths[:MAX_READ_FILES]:
+        for path in self.scan.requirement_files()[:MAX_READ_FILES]:
             text = self.read(path)
             for line in (text or "").splitlines():
                 match = REQUIREMENT_NAME_RE.match(line.strip())
@@ -269,18 +301,19 @@ class Detection:
             text = self.read(path)
             if text is None:
                 continue
-            section = ""
+            section, key = "", None
             for line in text.splitlines():
                 header = TOML_SECTION_RE.match(line)
                 if header:
-                    section = header.group(1).strip()
+                    section, key = header.group(1).strip(), None
+                    continue
+                key = _toml_key(line) or key  # an array continues under the key that opened it
+                if not _dependency_context(section, key):
                     continue
                 for match in PYPROJECT_DEPENDENCY_RE.finditer(line):
                     self._python_dependency(match.group(1), path)
-                if section.endswith("dependencies"):  # Poetry: [tool.poetry.dependencies], groups
-                    key = TOML_KEY_RE.match(line)
-                    if key:
-                        self._python_dependency(key.group(1), path)
+                if section.startswith("tool.poetry") and _toml_key(line):  # Poetry: name = "^1.0"
+                    self._python_dependency(_toml_key(line), path)
 
     def _python_dependency(self, name: str, path: str) -> None:
         name = _normalise_python(name)
@@ -296,6 +329,9 @@ class Detection:
         for name, language in LANGUAGE_MANIFESTS:
             for path in self.scan.named(name):
                 manifests.setdefault(language, []).append(path)
+        requirements = self.scan.requirement_files()
+        if requirements:
+            manifests.setdefault("python", []).extend(requirements)
         csharp = [path for path in self.scan.files if path.endswith((".csproj", ".sln"))]
         if csharp:
             manifests["csharp"] = csharp
@@ -345,6 +381,9 @@ class Detection:
             paths = self.scan.named(name) if file_language in related else []
             if paths and manager not in [item[0] for item in found]:
                 found.append((manager, paths))
+        requirements = self.scan.requirement_files()
+        if family == "python" and requirements and "pip" not in [item[0] for item in found]:
+            found.append(("pip", requirements))
         pyprojects = self.scan.named("pyproject.toml")
         if family == "python" and not found and pyprojects:
             text = self.read(pyprojects[0]) or ""
@@ -380,8 +419,8 @@ class Detection:
         """Return (iac, cloud)."""
         iac: Dict[str, List[str]] = {}
         clouds: Dict[str, Set[str]] = {}
-        terraform = [path for path in self.scan.files if path.endswith(".tf")]
-        tofu = [path for path in self.scan.files if path.endswith(".tofu")]
+        terraform = _shallow_first(path for path in self.scan.files if path.endswith(".tf"))
+        tofu = _shallow_first(path for path in self.scan.files if path.endswith(".tofu"))
         if tofu:
             iac["opentofu"] = tofu
         if terraform:
@@ -410,7 +449,7 @@ class Detection:
                 clouds.setdefault(cloud, set()).update(paths)
         chosen_iac = None
         if iac:
-            ranked = sorted(iac, key=lambda tool: -len(iac[tool]))
+            ranked = sorted(iac, key=lambda tool: (-len(iac[tool]), IAC_PREFERENCE.index(tool)))
             chosen_iac = ranked[0]
             self.evidence["hosting.iac"] = self.listed(iac[chosen_iac])
             if len(ranked) > 1:
@@ -491,7 +530,7 @@ class Detection:
                 "depth_limited": self.scan.depth_limited,
                 "skipped_symlinks": self.scan.skipped_links,
                 "unreadable_folders": self.scan.unreadable_folders,
-                "unlisted_paths": self.unlisted,
+                "unlisted_paths": len(self.unlisted),
             },
             "warnings": self.warnings,
         }

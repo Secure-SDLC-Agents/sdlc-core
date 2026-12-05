@@ -166,12 +166,23 @@ class GateTest(unittest.TestCase):
         self.assertIsNone(self.control(result, "CORE-002")["exception"])
 
     def test_control_exception_covers_a_failed_file_check(self):
-        files = {key: value for key, value in COMPLETE.items() if key != "SECURITY.md"}
+        files = {key: value for key, value in COMPLETE.items() if key != ".claude/settings.json"}
         code, result = self.gate(files=files)
-        self.assertEqual(self.statuses(result)["CORE-004"], "fail")
-        code, result = self.gate(exceptions=exceptions_yaml(exception("control: CORE-004")), files=files)
-        self.assertEqual(self.statuses(result)["CORE-004"], "accepted")
-        self.assertIn("no SECURITY.md", self.control(result, "CORE-004")["reason"])
+        self.assertEqual(self.statuses(result)["CORE-006"], "fail")
+        code, result = self.gate(exceptions=exceptions_yaml(exception("control: CORE-006")), files=files)
+        self.assertEqual(self.statuses(result)["CORE-006"], "accepted")
+        self.assertIn(".claude/settings.json is missing", self.control(result, "CORE-006")["reason"])
+
+    def test_exception_for_a_gate_control_finding_accepts_nothing(self):
+        core_finding = finding(id="CORE-F-0123456789ab", control="CORE-002", title="Gate report missing")
+        code, result = self.implementation_gate(
+            findings_file(core_finding), exceptions_yaml(exception("finding: CORE-F-0123456789ab"))
+        )
+        self.assertEqual(result["findings"]["blocking"][0]["id"], "CORE-F-0123456789ab")
+        self.assertEqual(result["findings"]["accepted_total"], 0)
+        self.assertEqual(self.statuses(result)["CORE-002"], "fail")
+        self.assertEqual(result["exceptions"][0]["status"], "invalid")
+        self.assertIn("belongs to CORE-002, one of the gate's own controls", self.control(result, "CORE-005")["reason"])
 
     # --- findings ---------------------------------------------------------------------------
 
@@ -255,6 +266,9 @@ class GateTest(unittest.TestCase):
 
     def test_core_004_and_core_006_file_checks(self):
         files = {key: value for key, value in COMPLETE.items() if key not in ("SECURITY.md", ".claude/settings.json")}
+        code, result = self.gate(files=files)
+        self.assertEqual(self.statuses(result)["CORE-004"], "unverified")  # an organization default may apply
+        self.assertIn("organization's .github repository", self.control(result, "CORE-004")["reason"])
         code, result = self.gate(files=dict(files, **{".github/SECURITY.md": "# Security\n"}))
         self.assertEqual(self.statuses(result)["CORE-004"], "unverified")
         self.assertIn(".github/SECURITY.md exists", self.control(result, "CORE-004")["reason"])
