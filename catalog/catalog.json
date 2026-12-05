@@ -132,7 +132,8 @@
           "verified_by": {
             "agent": "sdlc/coverage-auditor",
             "tools": [
-              "sdlc-validate"
+              "sdlc-validate",
+              "sdlc-gate"
             ],
             "manual": "The owner approved the profile at the inception gate."
           },
@@ -200,6 +201,7 @@
           ],
           "verified_by": {
             "tools": [
+              "sdlc-gate",
               "gh:private-vulnerability-reporting"
             ],
             "manual": "SECURITY.md names the reporting channel."
@@ -245,7 +247,7 @@
           "verified_by": {
             "agent": "sdlc/coverage-auditor",
             "tools": [
-              "sdlc-validate"
+              "sdlc-gate"
             ],
             "manual": "Project settings enable the sdlc plugin and deny reads of secret files."
           },

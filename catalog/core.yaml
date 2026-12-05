@@ -11,7 +11,7 @@ controls:
     refs: ["SSDF:PO.1"]
     verified_by:
       agent: sdlc/coverage-auditor
-      tools: [sdlc-validate]
+      tools: [sdlc-validate, sdlc-gate]
       manual: The owner approved the profile at the inception gate.
     enforced_in: ["review:gate"]
     evidence: [.sdlc/profile.yaml, docs/sdlc/00-profile.md]
@@ -46,7 +46,7 @@ controls:
     level: baseline
     refs: ["SSDF:RV.1"]
     verified_by:
-      tools: ["gh:private-vulnerability-reporting"]
+      tools: [sdlc-gate, "gh:private-vulnerability-reporting"]
       manual: SECURITY.md names the reporting channel.
     enforced_in: ["review:gate"]
     evidence: [SECURITY.md]
@@ -70,7 +70,7 @@ controls:
     refs: ["SSDF:PO.5", "OWASP-LLM-2025:LLM06"]
     verified_by:
       agent: sdlc/coverage-auditor
-      tools: [sdlc-validate]
+      tools: [sdlc-gate]
       manual: Project settings enable the sdlc plugin and deny reads of secret files.
     enforced_in: ["hook:guard-dangerous-commands", "hook:protect-secret-files", "hook:secret-scan-on-write"]
     evidence: [.claude/settings.json]

@@ -100,8 +100,11 @@ STATE = yaml_subset.loads(STATE_YAML)
 EXCEPTIONS = yaml_subset.loads(EXCEPTIONS_YAML)
 
 
-def write_project(root, profile=PROFILE_YAML, state=STATE_YAML, exceptions=EXCEPTIONS_YAML, findings=None):
-    """Write .sdlc files under root; pass None to leave a file out. findings: {file name: data}."""
+def write_project(root, profile=PROFILE_YAML, state=STATE_YAML, exceptions=EXCEPTIONS_YAML, findings=None, files=None):
+    """Write .sdlc files under root; pass None to leave a file out. findings: {file name: data}.
+
+    files: {relative path: text} for other files of the project, such as a gate report.
+    """
     sdlc = Path(root) / ".sdlc"
     sdlc.mkdir(parents=True, exist_ok=True)
     for name, text in (("profile.yaml", profile), ("state.yaml", state), ("exceptions.yaml", exceptions)):
@@ -112,4 +115,17 @@ def write_project(root, profile=PROFILE_YAML, state=STATE_YAML, exceptions=EXCEP
         for name, data in findings.items():
             text = data if isinstance(data, str) else json.dumps(data)
             (sdlc / "findings" / name).write_text(text, encoding="utf-8")
+    for relative, text in (files or {}).items():
+        path = Path(root) / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
     return sdlc
+
+
+def finding(**fields):
+    """One finding like FINDINGS' first, with fields replaced."""
+    return dict(FINDINGS["findings"][0], **fields)
+
+
+def findings_file(*items):
+    return dict(FINDINGS, findings=list(items))

@@ -35,8 +35,29 @@ The plugin's `bin/` folder is on `PATH` while the plugin is enabled, so agents a
 |---|---|---|
 | `sdlc-validate [--strict]` | Checks `.sdlc/profile.yaml`, `state.yaml`, `exceptions.yaml` and `findings/*.json` against the vendored schemas. Risk exceptions: unique IDs and at most 90 days from approval to expiry (errors); expired, expiring within 14 days or without compensating controls (warnings; `--strict` counts them as errors). Runs `check-jsonschema` too when it is installed outside the project, within a 60-second budget; its failure counts as an error. | 0 valid, 1 invalid, 2 not linked |
 | `sdlc-controls [--phase PHASE]` | Lists every catalog control as `in-scope`, `upcoming` or `not-applicable` for the app's assurance level, `applies_when` and phase (the phase in `state.yaml` by default). Controls accumulate across phases; CORE-005 is in scope at every gate. | 0 done, 1 invalid profile or state, 2 not linked |
+| `sdlc-detect` | Proposes profile values from marker files: language, package manager, frameworks, databases, cloud, IaC tool and app type. Each value comes with its evidence files, and `alternatives` lists the other candidates when signals disagree. Also lists Dockerfiles, compose files and CI systems. It works in a folder that has no `.sdlc/` yet. | 0 done, 2 not a folder |
+| `sdlc-gate [--phase PHASE]` | Deterministic gate verdict: findings × risk exceptions × controls × assurance policy. Gives every control a status (`pass`, `fail`, `accepted`, `unverified`, `pending`, `not-applicable`) and the gate a verdict. It only reads; `/sdlc:gate` writes the report and records the owner's approval. | 0 pass, 1 fail, 2 not linked, 3 incomplete |
 
-`sdlc-detect` and `sdlc-gate` follow in the next change.
+### Gate rules
+
+- **Blocking findings.** `baseline` blocks critical findings, `standard` critical and high, `high` also medium findings with high confidence.
+  - A finding counts while its status is `open`. The status `accepted-risk` alone accepts nothing, because only `.sdlc/exceptions.yaml` can accept a risk.
+  - `fixed` and `false-positive` findings are counted but never block.
+  - A blocking finding blocks every gate, whatever its control's phase, until it is fixed or an exception accepts it.
+- **Risk exceptions (CORE-005, every gate).** An exception accepts the finding or the control it targets.
+  - An exception that breaks a rule, has expired or names no compensating controls accepts nothing.
+  - CORE-005 fails on any of those, and also on an exception that expires within 14 days, so the owner renews it before approving the gate.
+  - The gate's own controls (CORE-001, CORE-002, CORE-005) cannot be accepted.
+- **What the helper checks itself.**
+  - CORE-001: the profile is valid and the inception phase is approved.
+  - CORE-002: every earlier phase is approved or not applicable, and every approved phase has its gate report under `docs/sdlc/reports/`.
+  - CORE-004 and CORE-006: fail when `SECURITY.md` or `.claude/settings.json` is missing.
+  - Every other in-scope control without a finding is `unverified`: the coverage auditor, CI results or the owner settle it.
+- **Verdict.**
+  - `fail` when a control fails, a blocking finding is not accepted, or an `.sdlc` file has an error. A broken findings file cannot prove that nothing blocks, so the gate fails closed.
+  - Otherwise `incomplete` while any in-scope control is unverified, else `pass`.
+  - Nothing overrides a `fail` from the helper.
+- **Public repositories.** `report_detail` is `counts-only`, so the gate report shows counts and control status, not vulnerability details.
 
 **YAML without a YAML library.** Python's standard library has no YAML parser, so `scripts/yaml_subset.py` reads the subset that the `.sdlc` files and the catalog use (spec decision 1). It fails closed: anchors, tags, multi-line plain values, tabs, duplicate keys, and values that YAML parsers read differently (`yes`, `on`, `012`, `1e3`, `1:30`) are errors with a line number, so quote them. Dates such as `2027-02-28` stay strings. CI checks that PyYAML reads the catalog and the test fixtures exactly the same way.
 
