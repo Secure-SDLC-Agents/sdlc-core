@@ -31,7 +31,7 @@ The profile (`sdlc-profile/v1`) decides which controls apply and which findings 
    - Run `sdlc-controls --project .` after writing, so the owner sees the real scope.
    - `sdlc-validate --project .` must report the profile as valid.
 
-**Helper not on PATH.** If a helper answers `command not found`, the plugin's `bin/` folder is not on `PATH` (as in `claude plugin eval` runs). Run the same command through the helper's full path, for example `${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, and use that form for every later helper call. Quote the path only if it contains a space. If the full path fails too, report the error and stop. Never search for a helper or run another program in its place.
+**Helper not on PATH.** If a helper answers `command not found`, the plugin's `bin/` folder is not on `PATH` (as in `claude plugin eval` runs). Then run the same command through the helper's full path, which is always `${CLAUDE_PLUGIN_ROOT}/bin/<helper>`, for example `${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, and use that form for every later helper call. Never run a helper from another folder, such as a `bin/` inside the project. Quote the path if it contains a space or another character the shell treats specially. A helper's own exit codes are results: handle them as described here. Only if the full path also answers `command not found` or `No such file or directory`, report that and stop. Never search for a helper or run another program in its place.
 
 ## Choosing the assurance level
 

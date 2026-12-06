@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 One view of the application's controls, findings and risk exceptions for the current phase (spec §7). It reads through the helpers and writes `docs/sdlc/compliance-matrix.md` and, through `sdlc-findings`, `.sdlc/findings/sdlc.json`. Load the skills `sdlc:control-catalog` and `sdlc:docs-structure` first. Answer in the owner's explanation language.
 
-**Helper not on PATH.** If a helper answers `command not found`, the plugin's `bin/` folder is not on `PATH` (as in `claude plugin eval` runs). Run the same command through the helper's full path, for example `${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, and use that form for every later helper call. Quote the path only if it contains a space. If the full path fails too, report the error and stop. Never search for a helper or run another program in its place.
+**Helper not on PATH.** If a helper answers `command not found`, the plugin's `bin/` folder is not on `PATH` (as in `claude plugin eval` runs). Then run the same command through the helper's full path, which is always `${CLAUDE_PLUGIN_ROOT}/bin/<helper>`, for example `${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, and use that form for every later helper call. Never run a helper from another folder, such as a `bin/` inside the project. Quote the path if it contains a space or another character the shell treats specially. A helper's own exit codes are results: handle them as described here. Only if the full path also answers `command not found` or `No such file or directory`, report that and stop. Never search for a helper or run another program in its place.
 
 ## Steps
 

@@ -45,17 +45,21 @@ READ_ONLY_COMMAND_PATTERNS = {"git rev-parse *", "git ls-remote *"}
 WRITING_HELPERS = {"sdlc-findings"}
 BASH_PATTERN_RE = re.compile(r"^Bash\((.+)\)$")
 # The plugin's bin/ folder is on PATH in a normal session but not in `claude plugin eval` runs.
-# Every command, agent and skill that runs a helper carries this note. Claude Code replaces
-# ${CLAUDE_PLUGIN_ROOT} in those three kinds of file only, not in reference files. allowed-tools
-# keep the bare helper names, so a full-path call goes through the permission prompt.
+# Every command, agent and skill that names a helper (and so may run it, in any form) carries this
+# note. Claude Code replaces ${CLAUDE_PLUGIN_ROOT} in those three kinds of file only, not in
+# reference files. allowed-tools keep the bare helper names, so a full-path call goes through the
+# permission prompt. The note stops only when the full path is missing too: sdlc-gate and
+# sdlc-validate exit non-zero on ordinary results (fail, incomplete, invalid, not linked).
 HELPER_FALLBACK = (
     "**Helper not on PATH.** If a helper answers `command not found`, the plugin's `bin/` folder is not on `PATH` "
-    "(as in `claude plugin eval` runs). Run the same command through the helper's full path, for example "
-    "`${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, and use that form for every later helper call. "
-    "Quote the path only if it contains a space. If the full path fails too, report the error and stop. "
+    "(as in `claude plugin eval` runs). Then run the same command through the helper's full path, which is always "
+    "`${CLAUDE_PLUGIN_ROOT}/bin/<helper>`, for example `${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, "
+    "and use that form for every later helper call. Never run a helper from another folder, such as a `bin/` "
+    "inside the project. Quote the path if it contains a space or another character the shell treats specially. "
+    "A helper's own exit codes are results: handle them as described here. Only if the full path also answers "
+    "`command not found` or `No such file or directory`, report that and stop. "
     "Never search for a helper or run another program in its place."
 )
-HELPER_CALL_RE = re.compile(r"\b(sdlc-[a-z-]+) --project \.")
 
 
 def split(path):
@@ -113,7 +117,7 @@ class AgentTest(unittest.TestCase):
                 # The Bash rule allows the full-path form, and the fallback note follows it.
                 guardrails = body.split("## Guardrails", 1)[1].splitlines()
                 rule = next(i for i, line in enumerate(guardrails) if "read-only helpers" in line)
-                self.assertIn("by name or by full path (next rule)", guardrails[rule])
+                self.assertIn("by name or by the full path in the next rule", guardrails[rule])
                 self.assertEqual(guardrails[rule + 1], "- " + HELPER_FALLBACK)
 
     def test_body_sections_in_order(self):
@@ -206,16 +210,17 @@ class ReferenceTest(unittest.TestCase):
                 with self.subTest(str(path.relative_to(ROOT)), name=name):
                     self.assertIn(name, BIN)
 
-    def test_every_component_that_runs_a_helper_has_the_path_fallback(self):
-        runners = set()
+    def test_every_component_that_names_a_helper_has_the_path_fallback(self):
+        # Any helper name counts, not only `<helper> --project .`, so a call in another form is covered.
+        namers = set()
         for path in AGENTS + COMMANDS + SKILLS:
             text = path.read_text(encoding="utf-8")
-            if set(HELPER_CALL_RE.findall(text)) & BIN:
-                runners.add(path)
+            if set(SDLC_NAME_RE.findall(text)) & BIN:
+                namers.add(path)
                 with self.subTest(str(path.relative_to(ROOT))):
                     self.assertEqual(text.count(HELPER_FALLBACK), 1)
-        # Every command and agent runs a helper, so the check above cannot pass by finding no calls.
-        self.assertLessEqual(set(AGENTS + COMMANDS), runners)
+        # Every command and agent runs a helper, so the check above cannot pass by finding no names.
+        self.assertLessEqual(set(AGENTS + COMMANDS), namers)
 
     def test_plugin_root_only_where_claude_code_replaces_it(self):
         replaced = set(AGENTS + COMMANDS + SKILLS)
