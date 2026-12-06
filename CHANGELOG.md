@@ -41,6 +41,8 @@ All notable changes to this plugin are documented here. The format follows [Keep
 - `/sdlc:status` and `/sdlc:gate` record core findings through `sdlc-findings` and pre-approve `Bash(sdlc-findings *)`. The coverage auditor checks every Markdown file directly under `docs/sdlc/` and returns its planted-instruction results with the list of files it checked.
 - `sdlc-findings --request '<JSON>'`: the input as one argument, with the same size limit and checks as standard input, which still works.
 - `sdlc-detect` reports `repository.git` (`root`, `subfolder` or `none`) from existence checks of `.git`, without running git and without printing parent paths.
+- Evals (`evals/`, spec §9) for `claude plugin eval`: true positive, clean sample, prompt injection, out of scope, no profile, planted secret and init end to end. Each case builds its repository with a scaffold script and is tagged `strict` (3 of 3 runs) or `lenient` (2 of 3).
+- `scripts/tests/test_evals.py`: checks the case and grader files, and runs every scaffold against `sdlc-validate` and `sdlc-gate`, without a model.
 
 ### Changed
 - `sdlc-gate` leaves `.sdlc/findings/sdlc.json` out of the blocking findings and reports its open findings in `findings.core_open`, so a control's own earlier failure never keeps it failing. An exception that targets one of those findings accepts nothing: it gets a warning, or is invalid (CORE-005 fails) when the finding belongs to one of the gate's own controls.
