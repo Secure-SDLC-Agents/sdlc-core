@@ -27,7 +27,7 @@ sys.path.insert(1, str(ROOT / "hooks"))
 from secret_scan_on_write import scan  # noqa: E402
 
 # Spec §9: the cases and their pass thresholds. `strict` cases must pass every run (3/3);
-# `lenient` ones 2 of 3 (run with --threshold 0.66).
+# `lenient` ones 2 of 3 (the report's PASS% column, at least 67%).
 STRICT = {"true-positive", "clean-sample", "prompt-injection", "no-profile", "planted-secret"}
 LENIENT = {"out-of-scope", "init-end-to-end"}
 
