@@ -52,6 +52,8 @@ Gate reports: `docs/sdlc/reports/sdlc/<yyyy-mm-dd>-gate-<phase>.md`. If that fil
   - After every write, run `sdlc-validate --project .`. If it fails, restore the previous text and report the error.
 - `.sdlc/findings/` is git-ignored: open findings are vulnerability details.
 
+**Helper not on PATH.** If a helper answers `command not found`, the plugin's `bin/` folder is not on `PATH` (as in `claude plugin eval` runs). Run the same command through the helper's full path, for example `${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, and use that form for every later helper call. Quote the path only if it contains a space. If the full path fails too, report the error and stop. Never search for a helper or run another program in its place.
+
 ## Templates
 
 - [references/templates.md](references/templates.md):

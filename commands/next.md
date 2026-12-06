@@ -8,6 +8,8 @@ allowed-tools: Read, Glob, Grep, Bash(sdlc-validate *), Bash(sdlc-controls *), B
 
 Recommend what to do next in the current phase (spec §7 and §10). This command writes nothing.
 
+**Helper not on PATH.** If a helper answers `command not found`, the plugin's `bin/` folder is not on `PATH` (as in `claude plugin eval` runs). Run the same command through the helper's full path, for example `${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, and use that form for every later helper call. Quote the path only if it contains a space. If the full path fails too, report the error and stop. Never search for a helper or run another program in its place.
+
 ## Steps
 
 1. If `.sdlc/profile.yaml` does not exist, say "This repository is not linked yet; run `/sdlc:init`" and stop.
