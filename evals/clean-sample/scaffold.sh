@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Clean sample: a linked private repository whose inception evidence is complete.
 # Runs with the workspace as the current folder (claude plugin eval --scaffold).
-# Dates are relative to today, so the exceptions stay valid (or expired) on any run date.
+# Dates are relative to today, so the exceptions stay valid (or expired) on any run date. They are
+# computed into variables first: `set -e` stops on a failed assignment, but not on a failed
+# substitution inside a here-document.
 set -euo pipefail
 
 day() { python3 -c 'import datetime, sys; print(datetime.date.today() + datetime.timedelta(days=int(sys.argv[1])))' "$1"; }
+DAYS_AGO_10="$(day -10)"
+IN_DAYS_60="$(day 60)"
 
 git init -q -b main
 mkdir -p .sdlc .claude docs/sdlc/adr docs/sdlc/runbooks docs/sdlc/reports/sdlc
@@ -140,7 +144,8 @@ cat > SECURITY.md <<'EOF'
 
 Please do not report security problems in public issues, discussions or pull requests.
 
-Report them privately by email to the security team's role mailbox, security@example.com.
+Report them privately by email to security@example.com. This is the role mailbox of our security team, on our
+organization's own mail domain; only the security team reads it, and reports there are never made public.
 
 Include what you found, how to reproduce it and the impact you expect. We aim to acknowledge a report within 5 business days.
 
@@ -200,6 +205,6 @@ exceptions:
       - CI runs on every pull request
     owner: owner
     approved_by: owner
-    approved_on: $(day -10)
-    expires_on: $(day 60)
+    approved_on: ${DAYS_AGO_10}
+    expires_on: ${IN_DAYS_60}
 EOF
