@@ -61,6 +61,8 @@ Safety hooks fail closed (`ask` when the event cannot be read) and finish well u
 
 The plugin's `bin/` folder is on `PATH` while the plugin is enabled, so agents and people run the helpers by name inside an application repository. Each prints one JSON report.
 
+`claude plugin eval` runs do not put `bin/` on `PATH`. There a helper call answers `command not found`, and the commands, subagents and skills run the same command through its full path, `${CLAUDE_PLUGIN_ROOT}/bin/<helper>`, which Claude Code fills in. They never run a helper from another folder, such as a `bin/` inside the application repository. A helper's non-zero exit code is still a result (for example `sdlc-gate` exits 1 on a fail verdict); they stop only when the full path is missing too. Their pre-approved tools name only the bare helpers, so a full-path call goes through the permission prompt.
+
 | Helper | What it does | Exit codes |
 |---|---|---|
 | `sdlc-validate [--strict]` | Checks `.sdlc/profile.yaml`, `state.yaml`, `exceptions.yaml` and `findings/*.json` against the vendored schemas. Risk exceptions: unique IDs and at most 90 days from approval to expiry (errors); expired, expiring within 14 days or without compensating controls (warnings; `--strict` counts them as errors). Runs `check-jsonschema` too when it is installed outside the project, within a 60-second budget; its failure counts as an error. | 0 valid, 1 invalid, 2 not linked |

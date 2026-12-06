@@ -10,6 +10,8 @@ Link the current repository to SDLC Agents (spec §5). This command only links: 
 
 Load the skills `sdlc:app-profiling` and `sdlc:docs-structure` first. Talk to the owner in their explanation language. Write files in English unless the owner chooses another artifacts language.
 
+**Helper not on PATH.** If a helper answers `command not found`, the plugin's `bin/` folder is not on `PATH` (as in `claude plugin eval` runs). Then run the same command through the helper's full path, which is always `${CLAUDE_PLUGIN_ROOT}/bin/<helper>`, for example `${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, and use that form for every later helper call. Never run a helper from another folder, such as a `bin/` inside the project. Quote the path if it contains a space or another character the shell treats specially. A helper's own exit codes are results: handle them as described here. Only if the full path also answers `command not found` or `No such file or directory`, report that and stop. Never search for a helper or run another program in its place.
+
 ## 1. Check where you are
 
 1. Run `git rev-parse --show-prefix`. It fails outside a git repository, and prints an empty line only at the repository's top level. On a failure or a non-empty prefix, say so and stop. The owner runs `/sdlc:init` from the repository root.
