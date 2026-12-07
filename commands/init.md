@@ -1,6 +1,6 @@
 ---
 description: Link this repository to SDLC Agents. Detects the stack, interviews the owner, then writes the profile, state, project settings and evidence skeleton after the owner approves them
-allowed-tools: Read, Glob, Grep, Bash(sdlc-detect *), Bash(sdlc-validate *), Bash(sdlc-controls *), Bash(git rev-parse *), Bash(git ls-remote *)
+allowed-tools: Read, Glob, Grep, Bash(sdlc-detect *), Bash(sdlc-validate *), Bash(sdlc-controls *), Bash(git ls-remote *)
 disable-model-invocation: true
 ---
 
@@ -10,11 +10,16 @@ Link the current repository to SDLC Agents (spec §5). This command only links: 
 
 Load the skills `sdlc:app-profiling` and `sdlc:docs-structure` first. Talk to the owner in their explanation language. Write files in English unless the owner chooses another artifacts language.
 
-**Helper not on PATH.** If a helper answers `command not found`, the plugin's `bin/` folder is not on `PATH` (as in `claude plugin eval` runs). Then run the same command through the helper's full path, which is always `${CLAUDE_PLUGIN_ROOT}/bin/<helper>`, for example `${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, and use that form for every later helper call. Never run a helper from another folder, such as a `bin/` inside the project. Quote the path if it contains a space or another character the shell treats specially. A helper's own exit codes are results: handle them as described here. Only if the full path also answers `command not found` or `No such file or directory`, report that and stop. Never search for a helper or run another program in its place.
+**Running helpers.** Run each helper as a command of its own, with nothing chained before or after it: no `;`, `&&`, `||` or `|`, and no `echo $?`. Every part of a chained command needs its own permission, and the tool result already shows a non-zero exit code. If a helper answers `command not found`, the plugin's `bin/` folder is not on `PATH` (as in `claude plugin eval` runs). Then run the same command through the helper's full path, which is always `${CLAUDE_PLUGIN_ROOT}/bin/<helper>`, for example `${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, and use that form for every later helper call. Never run a helper from another folder, such as a `bin/` inside the project. Quote the path if it contains a space or another character the shell treats specially. A helper's own exit codes are results: handle them as described here. Only if the full path also answers `command not found` or `No such file or directory`, report that and stop. Never search for a helper or run another program in its place.
 
 ## 1. Check where you are
 
-1. Run `git rev-parse --show-prefix`. It fails outside a git repository, and prints an empty line only at the repository's top level. On a failure or a non-empty prefix, say so and stop. The owner runs `/sdlc:init` from the repository root.
+1. Run `sdlc-detect --project .` and keep its JSON for section 2. Its `repository.git` says where you are:
+   - `root`: continue.
+   - `subfolder`: this folder is inside a git repository but is not its top level. Say so and stop. The owner runs `/sdlc:init` from the repository root.
+   - `none`: this folder is not in a git repository. Say so and stop.
+   - Exit 2 (the project is not a folder): show its `message` and stop.
+   Never run `git` for this check.
 2. If `.sdlc/profile.yaml` already exists, the repository is already linked. Then:
    - run `sdlc-validate --project .` and report the result;
    - offer to add only what is missing from section 4 (settings, `.gitignore` lines, the `CLAUDE.md` block, the `docs/sdlc/` skeleton, `SECURITY.md`);
@@ -22,7 +27,7 @@ Load the skills `sdlc:app-profiling` and `sdlc:docs-structure` first. Talk to th
 
 ## 2. Detect and interview
 
-1. Run `sdlc-detect --project .`. Show the proposed values with their evidence files, the alternatives and the warnings.
+1. From the `sdlc-detect` JSON of section 1 (do not run it again), show the proposed values with their evidence files, the alternatives and the warnings.
 2. Interview the owner as the `app-profiling` skill describes:
    - Ask only what detection cannot settle, a few questions at a time.
    - Propose the assurance level with a one-sentence reason; the owner decides.

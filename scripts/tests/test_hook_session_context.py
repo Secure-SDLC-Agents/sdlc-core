@@ -66,6 +66,9 @@ class SummaryTest(unittest.TestCase):
         self.assertIn("1 critical, 2 high", text)
         self.assertIn("1 expired, 1 expiring within 14 days", text)
         self.assertNotIn("\n", text)
+        self.assertTrue(text.endswith(session_context.ROUTING))
+        self.assertIn("code review and vulnerability triage to appsec (sdlc-appsec)", text)
+        self.assertIn("If that plugin is not installed, say so first", text)
 
     def test_values_outside_the_schema_are_not_copied(self):
         self.link(

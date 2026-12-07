@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 One view of the application's controls, findings and risk exceptions for the current phase (spec §7). It reads through the helpers and writes `docs/sdlc/compliance-matrix.md` and, through `sdlc-findings`, `.sdlc/findings/sdlc.json`. Load the skills `sdlc:control-catalog` and `sdlc:docs-structure` first. Answer in the owner's explanation language.
 
-**Helper not on PATH.** If a helper answers `command not found`, the plugin's `bin/` folder is not on `PATH` (as in `claude plugin eval` runs). Then run the same command through the helper's full path, which is always `${CLAUDE_PLUGIN_ROOT}/bin/<helper>`, for example `${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, and use that form for every later helper call. Never run a helper from another folder, such as a `bin/` inside the project. Quote the path if it contains a space or another character the shell treats specially. A helper's own exit codes are results: handle them as described here. Only if the full path also answers `command not found` or `No such file or directory`, report that and stop. Never search for a helper or run another program in its place.
+**Running helpers.** Run each helper as a command of its own, with nothing chained before or after it: no `;`, `&&`, `||` or `|`, and no `echo $?`. Every part of a chained command needs its own permission, and the tool result already shows a non-zero exit code. If a helper answers `command not found`, the plugin's `bin/` folder is not on `PATH` (as in `claude plugin eval` runs). Then run the same command through the helper's full path, which is always `${CLAUDE_PLUGIN_ROOT}/bin/<helper>`, for example `${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, and use that form for every later helper call. Never run a helper from another folder, such as a `bin/` inside the project. Quote the path if it contains a space or another character the shell treats specially. A helper's own exit codes are results: handle them as described here. Only if the full path also answers `command not found` or `No such file or directory`, report that and stop. Never search for a helper or run another program in its place.
 
 ## Steps
 
@@ -30,15 +30,13 @@ One view of the application's controls, findings and risk exceptions for the cur
       Details are fine here, in the conversation. They stay out of committed files in a public repository.
    4. **Risk exceptions:** each exception that is `expiring` (within 14 days) or `invalid` (expired or broken), with its problems. Point to the `risk-acceptance` skill for renewing.
    5. **Next:** one line, "Run `/sdlc:next` for the recommended next step."
-4. Record core's own findings with `sdlc-findings`, the JSON on standard input, in one command:
+4. Record core's own findings with `sdlc-findings`, the JSON as the `--request` argument, in one command on one line:
 
    ```bash
-   sdlc-findings --project . <<'EOF'
-   {"checked": ["CORE-001", "CORE-002", "CORE-006"],
-    "failed": [{"control": "CORE-006", "reason": ".claude/settings.json is missing"}]}
-   EOF
+   sdlc-findings --project . --request '{"checked": ["CORE-001", "CORE-002", "CORE-006"], "failed": [{"control": "CORE-006", "reason": ".claude/settings.json is missing"}]}'
    ```
 
+   - the whole JSON inside one pair of single quotes, on one line; inside a text, each `'` written as `\u0027`. Never a heredoc, a pipe or a file: the pre-approved `Bash(sdlc-findings *)` matches only this form;
    - `checked`: every in-scope `CORE-*` control with helper status `pass` or `fail`;
    - `failed`: each of those with status `fail`, with the helper's reason;
    - no `audit`: this command runs no auditor, so the auditor's findings stay as they are.
