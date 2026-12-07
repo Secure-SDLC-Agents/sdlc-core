@@ -4,6 +4,8 @@ All notable changes to this plugin are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-08
+
 ### Added
 - Control catalog v0.1 (`catalog/`): 11 baseline controls (CORE-001 to CORE-006, APPSEC-020, APPSEC-030, APPSEC-040, TEST-001, CICD-001), listed in `docs/CONTROLS.md`.
 - Vendored contracts from sdlc-hub at `716ddbf`: profile, state, findings, catalog and exceptions schemas.
@@ -61,4 +63,7 @@ All notable changes to this plugin are documented here. The format follows [Keep
 - Commands, subagents and skills that run a helper fall back to its full path, `${CLAUDE_PLUGIN_ROOT}/bin/<helper>`, when the shell answers `command not found`, because `claude plugin eval` runs do not put the plugin's `bin/` on `PATH`. Never from another folder, such as a `bin/` in the project; a helper's own exit code stays a result, and they stop only when the full path is missing too. Pre-approved tools still name only the bare helpers, so a full-path call goes through the permission prompt. `scripts/tests/test_components.py` checks that every command, subagent and skill that names a helper carries the same note, and that `${CLAUDE_PLUGIN_ROOT}` appears only in files where Claude Code fills it in.
 
 ### Removed
-- Template examples (example reviewer, checklist skill, review command, SARIF converter and its tests).
+- Template examples (example reviewer, checklist skill, review command, SARIF converter and its tests) and the template's `TEMPLATE-CHECKLIST.md`.
+
+[Unreleased]: https://github.com/Secure-SDLC-Agents/sdlc-core/compare/sdlc--v0.1.0...HEAD
+[0.1.0]: https://github.com/Secure-SDLC-Agents/sdlc-core/releases/tag/sdlc--v0.1.0

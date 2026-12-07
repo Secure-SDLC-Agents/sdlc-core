@@ -2,9 +2,9 @@
 
 The orchestrator of **SDLC Agents** (Claude Code plugin `sdlc`). It links an application to the platform, keeps the application's lifecycle state, decides at each phase gate whether the evidence is good enough, and stops risky agent actions with deterministic hooks. Domain work (architecture, application security, testing, pipelines, infrastructure …) belongs to the domain plugins; `sdlc-core` knows which controls apply, which agent owns them and whether they are met.
 
-> **Status: v0.1 in development** (Phase 1). Not released yet. The approved spec is [sdlc-hub/docs/specs/sdlc-core.md](https://github.com/Secure-SDLC-Agents/sdlc-hub/blob/main/docs/specs/sdlc-core.md).
+> **Status: v0.1.0** (Phase 1), the first release, tagged `sdlc--v0.1.0`. Changes are listed in [CHANGELOG.md](CHANGELOG.md). The approved spec is [sdlc-hub/docs/specs/sdlc-core.md](https://github.com/Secure-SDLC-Agents/sdlc-hub/blob/main/docs/specs/sdlc-core.md).
 
-## What v0.1 will provide
+## What v0.1 provides
 
 | Component | Names |
 |---|---|
@@ -150,7 +150,9 @@ evals/<case>/                   claude plugin eval cases (spec §9): prompt.md, 
 
 The rules behind this layout are in the hub's [agent design standard](https://github.com/Secure-SDLC-Agents/sdlc-hub/blob/main/docs/standards/agent-design-standard.md).
 
-## Install (after the first release)
+## Install
+
+The [sdlc-hub](https://github.com/Secure-SDLC-Agents/sdlc-hub) marketplace pins each release to the commit of its tag (`sdlc--v<version>`).
 
 ```text
 /plugin marketplace add Secure-SDLC-Agents/sdlc-hub
