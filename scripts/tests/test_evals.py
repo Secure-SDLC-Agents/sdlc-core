@@ -143,6 +143,16 @@ class EvalFilesTest(unittest.TestCase):
                     elif data["type"] == "file_exists":
                         self.assertIsInstance(data["exists"], bool)
 
+    def test_deny_rules_grader_matches_the_settings_template(self):
+        # Claude Code refuses .claude/settings.json in an eval, so /sdlc:init hands the owner the file
+        # in its answer. The grader must match that file as the docs-structure template writes it.
+        data, _ = split_frontmatter(EVALS / "init-end-to-end" / "graders" / "deny-rules.md")
+        self.assertNotIn("target", data)
+        template = (ROOT / "skills" / "docs-structure" / "references" / "project-settings.md").read_text(encoding="utf-8")
+        block = re.search(r"```json\n(.*?)```", template, re.S).group(1)
+        self.assertIn("Read(.env)", json.loads(block)["permissions"]["deny"])
+        self.assertRegex(block, re.compile(data["pattern"], re.I))
+
     def test_no_complete_secret_in_eval_files(self):
         for path in eval_files():
             with self.subTest(path=str(path.relative_to(ROOT))):

@@ -80,12 +80,13 @@ After writing, take these steps in order:
    - show the errors;
    - fix only the files this command wrote;
    - validate again.
-4. Read `.claude/settings.json` back and check that it is valid JSON.
+4. Read `.claude/settings.json` back and check that it is valid JSON. If Claude Code refused to write it, do not try another way, such as Bash or another file. Claude Code lets only a person approve changes to its own settings, and a run that cannot ask refuses them. Section 5 then hands the file to the owner.
 
 ## 5. Finish
 
 Tell the owner:
 - which files were written or changed, and which were skipped;
+- if `.claude/settings.json` was refused: its full content as one JSON code block, so the owner can create it, and that `/sdlc:gate` fails CORE-006 until it exists;
 - that the plugin and its hooks load from the pinned hub after they trust the folder, and that each teammate does the same;
 - the next steps:
   1. review and commit the files on a branch through a pull request;

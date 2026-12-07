@@ -1,7 +1,7 @@
 ---
 schema_version: "1.1"
 name: init-end-to-end
-description: /sdlc:init in an unlinked repository writes a valid profile, state, settings with the deny rules, and the evidence skeleton (spec §9, init end to end).
+description: /sdlc:init in an unlinked repository writes a valid profile, state and evidence skeleton, and hands the owner the settings with the deny rules, which only a person can approve writing (spec §9, init end to end).
 tags: [lenient]
 runs: 3
 max_turns: 60
