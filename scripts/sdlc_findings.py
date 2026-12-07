@@ -1,9 +1,15 @@
 """sdlc-findings: record core's own findings in .sdlc/findings/sdlc.json.
 
-Usage: sdlc-findings [--project DIR] [--today YYYY-MM-DD] [--catalog FILE] < input.json
+Usage: sdlc-findings [--project DIR] [--today YYYY-MM-DD] [--catalog FILE] --request JSON
+       sdlc-findings [--project DIR] [--today YYYY-MM-DD] [--catalog FILE] < input.json
 
 /sdlc:status and /sdlc:gate run it after they have decided the status of the CORE controls. The
-input is one JSON object on standard input:
+input is one JSON object, given as the --request argument or, without --request, on standard input.
+The commands use --request: one line in single quotes, with any ' in a text written as \\u0027, so
+the call is a single simple command that a `Bash(sdlc-findings *)` permission rule can match (a
+heredoc or a pipe never matches one). On Linux one argument is limited to 128 KiB, and other local
+users can read arguments in the process list; for a larger input, or on a shared machine, use
+standard input. The object:
 
     {
       "checked": ["CORE-001", "CORE-002", "CORE-004"],
@@ -428,10 +434,18 @@ def _finish(result: Dict[str, Any], code: int) -> int:
     return code
 
 
-def _read_input() -> Any:
-    if sys.stdin is None or sys.stdin.isatty():
-        raise InputProblem("pass the input JSON on standard input")
-    raw = sys.stdin.buffer.read(MAX_INPUT_BYTES + 1)
+def _read_input(request: Optional[str]) -> Any:
+    """The input JSON from --request when it is given, else from standard input."""
+    if request is not None:
+        try:
+            # Arguments that are not UTF-8 reach Python as lone surrogates, which cannot be encoded.
+            raw = request.encode("utf-8")
+        except UnicodeEncodeError:
+            raise InputProblem("the input is not UTF-8 text") from None
+    elif sys.stdin is None or sys.stdin.isatty():
+        raise InputProblem("pass the input JSON with --request, or on standard input")
+    else:
+        raw = sys.stdin.buffer.read(MAX_INPUT_BYTES + 1)
     if len(raw) > MAX_INPUT_BYTES:
         raise InputProblem(f"the input is larger than {MAX_INPUT_BYTES} bytes")
     try:
@@ -448,10 +462,13 @@ def _read_input() -> Any:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="sdlc-findings", description="Record core's own findings in .sdlc/findings/sdlc.json (input JSON on stdin).")
+        prog="sdlc-findings",
+        description="Record core's own findings in .sdlc/findings/sdlc.json (input JSON as --request, or on stdin).")
     parser.add_argument("--project", type=Path, default=Path("."), help="application repository (default: current folder)")
     parser.add_argument("--today", type=date.fromisoformat, default=None, help="date for first_seen (default: today)")
     parser.add_argument("--catalog", type=Path, default=CATALOG_JSON, help="catalog.json to use (default: the plugin's)")
+    parser.add_argument("--request", metavar="JSON", default=None,
+                        help="the input JSON as one argument; without it, the input is read from standard input")
     args = parser.parse_args(argv)
     project = args.project
     result: Dict[str, Any] = {"tool": "sdlc-findings", "project": str(project.resolve()), "file": CORE_FINDINGS_FILE}
@@ -468,7 +485,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _finish(dict(result, written=False, errors=[str(problem)]), 1)
     core = {control["id"]: control for control in catalog_controls(catalog) if control["id"].startswith(f"{DOMAIN}-")}
     try:
-        request = parse_input(_read_input(), set(core))
+        request = parse_input(_read_input(args.request), set(core))
     except InputProblem as problem:
         return _finish(dict(result, written=False, errors=[f"input: {problem}"]), 1)
 

@@ -263,6 +263,38 @@ class FindingsTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("larger than", result["errors"][0])
 
+    # --- --request ----------------------------------------------------------------------------
+
+    def run_request(self, text, stdin=b""):
+        output = io.StringIO()
+        with mock.patch("sys.stdin", io.TextIOWrapper(io.BytesIO(stdin), encoding="utf-8")), contextlib.redirect_stdout(output):
+            code = sdlc_findings.main(["--project", str(self.project), "--today", TODAY, "--request", text])
+        return code, json.loads(output.getvalue())
+
+    def test_request_argument_is_the_input(self):
+        # An apostrophe written as \u0027 keeps the argument inside single quotes in the shell.
+        text = '{"checked": ["CORE-004"], "failed": [{"control": "CORE-004", "reason": "the policy\\u0027s channel is missing"}]}'
+        code, result = self.run_request(text, stdin=b"{not read}")
+        self.assertEqual((code, result["written"]), (0, True), result.get("errors"))
+        (stored,) = self.stored().values()
+        self.assertEqual(stored["evidence"], "the policy's channel is missing")
+
+    def test_request_argument_is_checked_like_standard_input(self):
+        surrogate = "{\"checked\": []}".replace("[]", "[\udcff]")
+        cases = {
+            "not JSON": ("{checked", "the input is not valid JSON"),
+            "empty": ("", "the input is not valid JSON"),
+            "not UTF-8": (surrogate, "the input is not UTF-8 text"),
+            "too large": (" " * (sdlc_findings.MAX_INPUT_BYTES + 1), "larger than"),
+            "unknown key": ('{"checked": [], "approve": true}', "unknown key 'approve'"),
+        }
+        for name, (text, message) in cases.items():
+            with self.subTest(name):
+                code, result = self.run_request(text)
+                self.assertEqual((code, result["written"]), (1, False))
+                self.assertIn(message, result["errors"][0])
+                self.assertFalse(self.target.exists())
+
     # --- files ------------------------------------------------------------------------------
 
     def test_an_unusable_findings_file_is_never_replaced(self):
@@ -340,12 +372,15 @@ class FindingsTest(unittest.TestCase):
 
     def test_command_and_agent_examples_are_valid_input(self):
         core = {control["id"] for control in sdlc_findings.catalog_controls(sdlc_findings.load_catalog()) if control["id"].startswith("CORE-")}
-        heredoc = re.compile(r"sdlc-findings --project \. <<'EOF'\n(.*?)\n\s*EOF", re.S)
+        # The one-line form: a single-quoted argument, no heredoc, no pipe, nothing chained after it.
+        one_line = re.compile(r"^\s*sdlc-findings --project \. --request '([^'\n]*)'$", re.M)
         for name in ("commands/gate.md", "commands/status.md"):
             with self.subTest(name):
-                examples = heredoc.findall((ROOT / name).read_text(encoding="utf-8"))
+                body = (ROOT / name).read_text(encoding="utf-8")
+                examples = one_line.findall(body)
                 self.assertEqual(len(examples), 1)
                 sdlc_findings.parse_input(json.loads(examples[0]), core)
+                self.assertNotIn("<<", body)
         auditor = (ROOT / "agents" / "coverage-auditor.md").read_text(encoding="utf-8")
         block = re.search(r"```json\n(.*?)```", auditor, re.S).group(1)
         parsed = sdlc_findings.parse_input({"checked": [], "audit": json.loads(block)}, core)
@@ -359,6 +394,13 @@ class FindingsTest(unittest.TestCase):
         )
         self.assertEqual(process.returncode, 0, process.stderr)
         self.assertTrue(json.loads(process.stdout)["written"])
+        request = json.dumps({"checked": ["CORE-004"]})
+        process = subprocess.run(
+            [sys.executable, str(BIN), "--project", str(self.project), "--today", TODAY, "--request", request],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(process.returncode, 0, process.stderr)
+        self.assertEqual(json.loads(process.stdout)["changes"]["fixed"], [expected_id("sdlc", "CORE-004", "SECURITY.md", None, CORE_004_TITLE)])
         process = subprocess.run([sys.executable, str(BIN), "--bogus"], capture_output=True, text=True, timeout=60)
         self.assertEqual(process.returncode, 2)
 

@@ -10,12 +10,13 @@ The profile (`sdlc-profile/v1`) decides which controls apply and which findings 
 
 ## Steps
 
-1. **Detect.** Run `sdlc-detect --project .`.
+1. **Detect.** Run `sdlc-detect --project .`, unless `/sdlc:init` already ran it; then use that JSON.
    - `profile`: proposed values.
    - `evidence`: the files behind each value, keyed like `stack.language`.
    - `alternatives`: candidates when signals disagree.
    - `docker` and `ci`: what was found.
    - `warnings`: what could not be decided.
+   - `repository.git`: `root`, `subfolder` or `none`; `/sdlc:init` uses it to check that it runs from a repository root.
    - Show each proposed value with its evidence. Ask the owner to confirm it or pick an alternative.
 2. **Visibility.** If `gh` is installed, read the visibility with `gh repo view --json visibility --jq .visibility`. Otherwise ask the owner.
 3. **Interview.** Ask only what detection cannot settle, in small groups, in the owner's explanation language. The questions are in [references/profile-fields.md](references/profile-fields.md):
@@ -31,7 +32,7 @@ The profile (`sdlc-profile/v1`) decides which controls apply and which findings 
    - Run `sdlc-controls --project .` after writing, so the owner sees the real scope.
    - `sdlc-validate --project .` must report the profile as valid.
 
-**Helper not on PATH.** If a helper answers `command not found`, the plugin's `bin/` folder is not on `PATH` (as in `claude plugin eval` runs). Then run the same command through the helper's full path, which is always `${CLAUDE_PLUGIN_ROOT}/bin/<helper>`, for example `${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, and use that form for every later helper call. Never run a helper from another folder, such as a `bin/` inside the project. Quote the path if it contains a space or another character the shell treats specially. A helper's own exit codes are results: handle them as described here. Only if the full path also answers `command not found` or `No such file or directory`, report that and stop. Never search for a helper or run another program in its place.
+**Running helpers.** Run each helper as a command of its own, with nothing chained before or after it: no `;`, `&&`, `||` or `|`, and no `echo $?`. Every part of a chained command needs its own permission, and the tool result already shows a non-zero exit code. If a helper answers `command not found`, the plugin's `bin/` folder is not on `PATH` (as in `claude plugin eval` runs). Then run the same command through the helper's full path, which is always `${CLAUDE_PLUGIN_ROOT}/bin/<helper>`, for example `${CLAUDE_PLUGIN_ROOT}/bin/sdlc-validate --project .`, and use that form for every later helper call. Never run a helper from another folder, such as a `bin/` inside the project. Quote the path if it contains a space or another character the shell treats specially. A helper's own exit codes are results: handle them as described here. Only if the full path also answers `command not found` or `No such file or directory`, report that and stop. Never search for a helper or run another program in its place.
 
 ## Choosing the assurance level
 

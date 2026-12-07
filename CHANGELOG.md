@@ -39,6 +39,8 @@ All notable changes to this plugin are documented here. The format follows [Keep
 - `scripts/tests/test_components.py`: frontmatter, section order, read-only tools, helper names, control IDs, links, and the YAML and JSON examples checked against the schemas and gate rules.
 - `bin/sdlc-findings`: writes core's own findings to `.sdlc/findings/sdlc.json` (failed CORE controls and planted instructions) with stable fingerprint IDs and fixed severities. It never deletes a finding, marks a finding `fixed` only when its control was checked or its file scanned again, keeps the owner's `accepted-risk` and `false-positive` marks, refuses secret-like text and unusual paths, and writes atomically.
 - `/sdlc:status` and `/sdlc:gate` record core findings through `sdlc-findings` and pre-approve `Bash(sdlc-findings *)`. The coverage auditor checks every Markdown file directly under `docs/sdlc/` and returns its planted-instruction results with the list of files it checked.
+- `sdlc-findings --request '<JSON>'`: the input as one argument, with the same size limit and checks as standard input, which still works.
+- `sdlc-detect` reports `repository.git` (`root`, `subfolder` or `none`) from existence checks of `.git`, without running git and without printing parent paths.
 
 ### Changed
 - `sdlc-gate` leaves `.sdlc/findings/sdlc.json` out of the blocking findings and reports its open findings in `findings.core_open`, so a control's own earlier failure never keeps it failing. An exception that targets one of those findings accepts nothing: it gets a warning, or is invalid (CORE-005 fails) when the finding belongs to one of the gate's own controls.
@@ -47,6 +49,12 @@ All notable changes to this plugin are documented here. The format follows [Keep
 - `sdlc-validate` also rejects a risk exception approved after today, and one that targets the gate's own controls (CORE-001, CORE-002, CORE-005).
 - Catalog: `sdlc-gate` is listed as a verifier of CORE-001, CORE-004 and CORE-006. CORE-006 no longer names `sdlc-validate`, which does not check settings.
 - `plugin.json` declares the hosts the commands reach: `github.com` (hub pin) and `api.github.com` (read-only `gh` checks).
+- Found by the first `claude plugin eval` run:
+  - `/sdlc:gate` and `/sdlc:status` pass the `sdlc-findings` input as `--request '<JSON>'` on one line instead of a heredoc. A heredoc never matches a prefix rule such as `Bash(sdlc-findings *)`, so a non-interactive run denied it and the findings were never written.
+  - `/sdlc:init` checks that it runs from a repository root through `sdlc-detect` (`repository.git`) instead of `git rev-parse`, and no longer pre-approves `git rev-parse`. On macOS, `git` is an `xcrun` shim that fails in a sandbox without a writable cache folder.
+  - The helper note is now "Running helpers": each helper call is a command of its own, with nothing chained (`;`, `&&`, `||`, `|`, `echo $?`), because every part of a chained command needs its own permission.
+  - `/sdlc:gate` describes a planted instruction only in its own words, with file and line, and never quotes it in full.
+  - `session-context` ends with a routing sentence: domain work such as a code review belongs to its domain plugin; when that plugin is not installed, Claude says so first and records no findings for that domain.
 - Commands, subagents and skills that run a helper fall back to its full path, `${CLAUDE_PLUGIN_ROOT}/bin/<helper>`, when the shell answers `command not found`, because `claude plugin eval` runs do not put the plugin's `bin/` on `PATH`. Never from another folder, such as a `bin/` in the project; a helper's own exit code stays a result, and they stop only when the full path is missing too. Pre-approved tools still name only the bare helpers, so a full-path call goes through the permission prompt. `scripts/tests/test_components.py` checks that every command, subagent and skill that names a helper carries the same note, and that `${CLAUDE_PLUGIN_ROOT}` appears only in files where Claude Code fills it in.
 
 ### Removed

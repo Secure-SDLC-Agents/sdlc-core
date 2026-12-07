@@ -269,6 +269,34 @@ class DetectTest(unittest.TestCase):
         result = self.detect({"main.py": ""})
         self.assertEqual(result["profile"]["stack"], {"language": "python"})
 
+    def test_git_position_outside_a_repository(self):
+        if any(os.path.lexists(parent / ".git") for parent in self.project.resolve().parents):
+            self.skipTest("the temporary folder is inside a git repository")
+        self.assertEqual(self.detect({})["repository"], {"git": "none"})
+        (self.project / "app" / ".git").mkdir(parents=True)
+        self.assertEqual(self.detect({})["repository"], {"git": "none"})  # a repository below the project is not its root
+
+    def test_git_position(self):
+        (self.project / "app" / ".git").mkdir(parents=True)
+        (self.project / ".git").mkdir()
+        self.assertEqual(self.detect({})["repository"], {"git": "root"})
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(sdlc_detect.main(["--project", str(self.project / "app")]), 0)
+        self.assertEqual(json.loads(output.getvalue())["repository"], {"git": "root"})
+        (self.project / "app" / ".git").rmdir()
+        (self.project / "app" / "src").mkdir()
+        for folder in ("app", "app/src"):
+            with self.subTest(folder):
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    self.assertEqual(sdlc_detect.main(["--project", str(self.project / folder)]), 0)
+                self.assertEqual(json.loads(output.getvalue())["repository"], {"git": "subfolder"})
+
+    def test_git_file_of_a_worktree_is_a_root(self):
+        (self.project / ".git").write_text("gitdir: /elsewhere/.git/worktrees/x\n", encoding="utf-8")
+        self.assertEqual(self.detect({})["repository"], {"git": "root"})
+
     def test_not_a_folder(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

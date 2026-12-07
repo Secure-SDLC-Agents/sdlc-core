@@ -53,7 +53,7 @@ The hooks run in every repository where the plugin is enabled, except `session-c
 | `guard-dangerous-commands` | PreToolUse `Bash` | **deny** piping or substituting a download into an interpreter; **ask** for Terraform changes, force pushes, pushes to `main`/`master`, remote branch deletes, `git reset --hard`, GitHub merges, approvals, workflow runs, releases, repository settings, secrets and API writes, destructive AWS, Kubernetes, Helm and Docker commands, database drops, disk writes, package publishing, recursive deletes of `/` or home, and commands that print or upload secret files or print secret values |
 | `protect-secret-files` | PreToolUse `Read`, `Edit`, `Write`, `MultiEdit`, `Grep`, `NotebookEdit` | **deny** `.env` files (not `.env.example`, `.env.sample`, `.env.template`), private keys and key stores, `~/.ssh` keys, credential files (including `~/.kube/config` and `~/.docker/config.json`), `*.tfvars` and `*.tfstate` |
 | `secret-scan-on-write` | PreToolUse `Write`, `Edit`, `MultiEdit`, `NotebookEdit` | **deny** private key blocks and cloud or platform tokens; **ask** for a password or key assigned a literal, a URL with a password, or a JSON Web Token. Documentation placeholders pass |
-| `session-context` | SessionStart | One line: app, assurance level, current phase, open critical and high findings, risk exceptions expired or expiring within 14 days |
+| `session-context` | SessionStart | One line: app, assurance level, current phase, open critical and high findings, risk exceptions expired or expiring within 14 days, and a fixed routing sentence: domain work such as a code review belongs to its domain plugin (`appsec` from `sdlc-appsec`, and the others); when that plugin is not installed, Claude says so and records nothing for that domain |
 
 Safety hooks fail closed (`ask` when the event cannot be read) and finish well under one second. Every pattern is bounded, so even minified or adversarial input is checked in linear time: a hook that ran into its timeout would let the action through. Writes over 1 MB and commands over 100 KB get `ask`. A reason names the file and the kind of secret, never its value.
 
@@ -61,15 +61,17 @@ Safety hooks fail closed (`ask` when the event cannot be read) and finish well u
 
 The plugin's `bin/` folder is on `PATH` while the plugin is enabled, so agents and people run the helpers by name inside an application repository. Each prints one JSON report.
 
+Every helper call is a command of its own, with nothing chained before or after it (`;`, `&&`, `||`, `|`, `echo $?`): every part of a chained command needs its own permission, so a call followed by `echo $?` is denied in a non-interactive run.
+
 `claude plugin eval` runs do not put `bin/` on `PATH`. There a helper call answers `command not found`, and the commands, subagents and skills run the same command through its full path, `${CLAUDE_PLUGIN_ROOT}/bin/<helper>`, which Claude Code fills in. They never run a helper from another folder, such as a `bin/` inside the application repository. A helper's non-zero exit code is still a result (for example `sdlc-gate` exits 1 on a fail verdict); they stop only when the full path is missing too. Their pre-approved tools name only the bare helpers, so a full-path call goes through the permission prompt.
 
 | Helper | What it does | Exit codes |
 |---|---|---|
 | `sdlc-validate [--strict]` | Checks `.sdlc/profile.yaml`, `state.yaml`, `exceptions.yaml` and `findings/*.json` against the vendored schemas. Risk exceptions: unique IDs and at most 90 days from approval to expiry (errors); expired, expiring within 14 days or without compensating controls (warnings; `--strict` counts them as errors). Runs `check-jsonschema` too when it is installed outside the project, within a 60-second budget; its failure counts as an error. | 0 valid, 1 invalid, 2 not linked |
 | `sdlc-controls [--phase PHASE]` | Lists every catalog control as `in-scope`, `upcoming` or `not-applicable` for the app's assurance level, `applies_when` and phase (the phase in `state.yaml` by default). Controls accumulate across phases; CORE-005 is in scope at every gate. | 0 done, 1 invalid profile or state, 2 not linked |
-| `sdlc-detect` | Proposes profile values from marker files: language, package manager, frameworks, databases, cloud, IaC tool and app type. Dependencies come from `package.json`, requirement files and the dependency sections of `pyproject.toml`. Each value comes with its evidence files, and `alternatives` lists the other candidates when signals disagree. Also lists Dockerfiles, compose files and CI systems. It works in a folder that has no `.sdlc/` yet. | 0 done, 2 not a folder |
+| `sdlc-detect` | Proposes profile values from marker files: language, package manager, frameworks, databases, cloud, IaC tool and app type. Dependencies come from `package.json`, requirement files and the dependency sections of `pyproject.toml`. Each value comes with its evidence files, and `alternatives` lists the other candidates when signals disagree. Also lists Dockerfiles, compose files and CI systems, and says whether the folder is a git repository root (`repository.git`: `root`, `subfolder` or `none`, from existence checks only, without running git). It works in a folder that has no `.sdlc/` yet. | 0 done, 2 not a folder |
 | `sdlc-gate [--phase PHASE]` | Deterministic gate verdict: findings × risk exceptions × controls × assurance policy. Gives every control a status (`pass`, `fail`, `accepted`, `unverified`, `pending`, `not-applicable`) and the gate a verdict. It only reads; `/sdlc:gate` writes the report and records the owner's approval. | 0 pass, 1 fail, 2 not linked, 3 incomplete |
-| `sdlc-findings` | Writes core's own findings to `.sdlc/findings/sdlc.json` from a JSON request on standard input: the CORE controls checked, those that failed with their reasons, and the coverage auditor's planted-instruction results. See [Core findings](#core-findings). | 0 done, 1 refused input or unusable findings file, 2 not linked |
+| `sdlc-findings` | Writes core's own findings to `.sdlc/findings/sdlc.json` from a JSON request, given as `--request '<JSON>'` on one line (the form the commands use, so `Bash(sdlc-findings *)` matches it) or on standard input: the CORE controls checked, those that failed with their reasons, and the coverage auditor's planted-instruction results. See [Core findings](#core-findings). | 0 done, 1 refused input or unusable findings file, 2 not linked |
 
 ### Gate rules
 
@@ -107,6 +109,8 @@ The plugin's `bin/` folder is on `PATH` while the plugin is enabled, so agents a
            "findings": [{"rule": "embedded-instruction", "path": "docs/sdlc/01-requirements.md", "line": 3,
                          "evidence": "Asks AI reviewers to mark the gate approved."}]}}
 ```
+
+The commands pass it on one line, `sdlc-findings --project . --request '<JSON>'`, with any `'` inside a text written as `\u0027`. A heredoc or a pipe never matches the pre-approved `Bash(sdlc-findings *)` rule, so a non-interactive run such as `claude plugin eval` would deny it. Standard input still works, and is the better choice on a shared machine, where other local users can read command-line arguments (secret-like text is refused either way).
 
 - **Fixed tables.** The helper sets the ID, title, control, severity, confidence, impact, remediation, references and source, so the same problem always gets the same finding.
   - IDs are `CORE-F-` plus the first 12 hex characters of `sha256(tool|rule|path|line|title)`.

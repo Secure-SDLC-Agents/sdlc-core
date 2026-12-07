@@ -20,6 +20,11 @@ The project may be untrusted, so the scan:
 Paths are reported only when they consist of ordinary characters, and names come from fixed
 lists, never from file content, so a crafted repository cannot put text into the agent's context.
 
+It also says where the project sits in git, so /sdlc:init can check that it runs from a repository
+root without running git (`repository.git`): `root` when the project has its own `.git` (a folder,
+or the file of a worktree or submodule), `subfolder` when only a parent folder has one, and `none`
+otherwise. Only existence is checked; no parent path is reported.
+
 Prints one JSON report. Exit codes: 0 done, 2 usage error or the project is not a folder.
 Python 3.9+, standard library only.
 """
@@ -218,6 +223,15 @@ class Scan:
 
     def requirement_files(self) -> List[str]:
         return _shallow_first(path for path in self.files if is_requirements_file(path))
+
+
+def git_position(project: Path) -> str:
+    """`root`, `subfolder` or `none`: where the project sits in a git repository (existence checks only)."""
+    if os.path.lexists(project / ".git"):
+        return "root"
+    if any(os.path.lexists(parent / ".git") for parent in project.resolve().parents):
+        return "subfolder"
+    return "none"
 
 
 class Detection:
@@ -518,6 +532,7 @@ class Detection:
         if self.scan.unreadable_folders:
             self.warnings.append(f"{self.scan.unreadable_folders} folder(s) could not be read; results may be incomplete")
         return {
+            "repository": {"git": git_position(self.project)},
             "profile": profile,
             "evidence": self.evidence,
             "alternatives": self.alternatives,
