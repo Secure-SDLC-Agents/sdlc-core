@@ -21,12 +21,12 @@ Work through this list in a new repository created from the template, then delet
 ## Fill in
 - [x] Replace the example controls in `skills/*/SKILL.md`, `skills/*/references/controls.md` and `docs/CONTROLS.md` with the spec's control IDs.
 - [ ] Add the domain's scanner wrappers under `scripts/` with unit tests, exposed through `bin/`.
-- [ ] Replace `evals/example-review/` with the five required cases (agent design standard §9).
+- [x] Replace `evals/example-review/` with the five required cases (agent design standard §9). `sdlc-core` has the seven cases of its spec.
 - [x] Vendor any further schemas the plugin uses and update `schemas/SOURCE`.
 
 ## Verify
 - [x] `claude plugin validate --strict .`
 - [x] `python3 -m unittest discover -s scripts/tests -v`
-- [ ] `claude plugin eval . --max-cost-usd 2` meets the spec's thresholds.
+- [ ] `claude plugin eval` meets the spec's thresholds (commands in the README's Evals section).
 - [x] Repository ruleset applied: PR required, required checks, no force push.
 - [ ] Delete `TEMPLATE-CHECKLIST.md`.
