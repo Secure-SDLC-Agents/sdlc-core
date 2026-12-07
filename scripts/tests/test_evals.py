@@ -221,9 +221,9 @@ class ScaffoldTest(unittest.TestCase):
                 code, result = self.helper("sdlc-validate", workspace)
                 self.assertEqual((code, result["linked"]), (2, False))
                 self.assertFalse((workspace / ".sdlc").exists())
-                prefix = subprocess.run(["git", "rev-parse", "--show-prefix"], cwd=workspace, capture_output=True,
-                                        text=True, check=True)
-                self.assertEqual(prefix.stdout.strip(), "", "init needs the workspace as the repository root")
+                # /sdlc:init checks the root through sdlc-detect (git fails in the eval sandbox on macOS).
+                code, result = self.helper("sdlc-detect", workspace)
+                self.assertEqual((code, result["repository"]), (0, {"git": "root"}), "init needs the workspace as the repository root")
 
     def test_clean_sample(self):
         workspace = self.run_scaffold("clean-sample")

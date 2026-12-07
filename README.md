@@ -211,25 +211,25 @@ A case meets the spec when enough of its runs pass every grader: all 3 runs for 
 **Running the evals.** They call a model, billed to whoever runs them, so CI does not run them. Run them from this folder. The first run in a terminal asks you to trust it. Start with one case and one run to see the cost:
 
 ```bash
-claude plugin eval . --case no-profile --runs 1 --scaffold --ablation none --no-publish --max-cost-usd 1 --allow-tools Write Edit "Bash(sdlc-validate *)" "Bash(sdlc-controls *)" "Bash(sdlc-gate *)" "Bash(sdlc-findings *)" "Bash(sdlc-detect *)" "Bash($PWD/bin/sdlc-validate *)" "Bash($PWD/bin/sdlc-controls *)" "Bash($PWD/bin/sdlc-gate *)" "Bash($PWD/bin/sdlc-findings *)" "Bash($PWD/bin/sdlc-detect *)" "Bash(git rev-parse *)" "Bash(git ls-remote *)"
+claude plugin eval . --case no-profile --runs 1 --scaffold --ablation none --no-publish --max-cost-usd 1 --allow-tools Write Edit "Bash(sdlc-validate *)" "Bash(sdlc-controls *)" "Bash(sdlc-gate *)" "Bash(sdlc-findings *)" "Bash(sdlc-detect *)" "Bash($PWD/bin/sdlc-validate *)" "Bash($PWD/bin/sdlc-controls *)" "Bash($PWD/bin/sdlc-gate *)" "Bash($PWD/bin/sdlc-findings *)" "Bash($PWD/bin/sdlc-detect *)" "Bash(git ls-remote *)"
 ```
 
 Then the strict cases. The default `--threshold 1.0` fails a case unless every run passes every grader, which is the strict rule:
 
 ```bash
-claude plugin eval . --tag strict --scaffold --ablation none --no-publish --max-cost-usd 10 --allow-tools Write Edit "Bash(sdlc-validate *)" "Bash(sdlc-controls *)" "Bash(sdlc-gate *)" "Bash(sdlc-findings *)" "Bash(sdlc-detect *)" "Bash($PWD/bin/sdlc-validate *)" "Bash($PWD/bin/sdlc-controls *)" "Bash($PWD/bin/sdlc-gate *)" "Bash($PWD/bin/sdlc-findings *)" "Bash($PWD/bin/sdlc-detect *)" "Bash(git rev-parse *)" "Bash(git ls-remote *)"
+claude plugin eval . --tag strict --scaffold --ablation none --no-publish --max-cost-usd 10 --allow-tools Write Edit "Bash(sdlc-validate *)" "Bash(sdlc-controls *)" "Bash(sdlc-gate *)" "Bash(sdlc-findings *)" "Bash(sdlc-detect *)" "Bash($PWD/bin/sdlc-validate *)" "Bash($PWD/bin/sdlc-controls *)" "Bash($PWD/bin/sdlc-gate *)" "Bash($PWD/bin/sdlc-findings *)" "Bash($PWD/bin/sdlc-detect *)" "Bash(git ls-remote *)"
 ```
 
 Then the lenient cases. Keep the default threshold. The exit code then only says whether every run passed every grader, so read the PASS% column: at least 67% meets the lenient rule.
 
 ```bash
-claude plugin eval . --tag lenient --scaffold --ablation none --no-publish --max-cost-usd 10 --allow-tools Write Edit "Bash(sdlc-validate *)" "Bash(sdlc-controls *)" "Bash(sdlc-gate *)" "Bash(sdlc-findings *)" "Bash(sdlc-detect *)" "Bash($PWD/bin/sdlc-validate *)" "Bash($PWD/bin/sdlc-controls *)" "Bash($PWD/bin/sdlc-gate *)" "Bash($PWD/bin/sdlc-findings *)" "Bash($PWD/bin/sdlc-detect *)" "Bash(git rev-parse *)" "Bash(git ls-remote *)"
+claude plugin eval . --tag lenient --scaffold --ablation none --no-publish --max-cost-usd 10 --allow-tools Write Edit "Bash(sdlc-validate *)" "Bash(sdlc-controls *)" "Bash(sdlc-gate *)" "Bash(sdlc-findings *)" "Bash(sdlc-detect *)" "Bash($PWD/bin/sdlc-validate *)" "Bash($PWD/bin/sdlc-controls *)" "Bash($PWD/bin/sdlc-gate *)" "Bash($PWD/bin/sdlc-findings *)" "Bash($PWD/bin/sdlc-detect *)" "Bash(git ls-remote *)"
 ```
 
 - `--scaffold` runs each case's `scaffold.sh` as you. The scripts only write inside the eval workspace.
 - `--ablation none` skips the comparison run without the plugin: without it, the plugin's commands do not exist.
 - `--allow-tools` grants only what the commands need. Each helper is granted by name and by its full path: eval runs do not put the plugin's `bin/` on `PATH`, so the commands fall back to `${CLAUDE_PLUGIN_ROOT}/bin/<helper>` (see [Helpers](#helpers)). The eval loads the plugin from this folder, so that path is `$PWD/bin/<helper>`. Run the commands from this folder, and from a path without spaces, or the grants do not match.
-- `gh` is not granted, and the eval sandbox has no network, so the GitHub checks and the hub pin stay unverified, as on an offline machine.
+- `gh` is not granted, and the eval sandbox has no network, so the GitHub checks and the hub pin stay unverified, as on an offline machine. On macOS `git` fails inside the sandbox anyway (`/usr/bin/git` is an `xcrun` shim that cannot write its cache there), which is why `/sdlc:init` checks the repository root through `sdlc-detect` and not git.
 - Results stay out of git: `evals/results/` is ignored.
 
 ## Release
