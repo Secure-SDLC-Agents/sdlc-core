@@ -114,7 +114,7 @@ Every helper call is a command of its own, with nothing chained before or after 
 The commands pass it on one line, `sdlc-findings --project . --request '<JSON>'`, with any `'` inside a text written as `\u0027`. A heredoc or a pipe never matches the pre-approved `Bash(sdlc-findings *)` rule, so a non-interactive run such as `claude plugin eval` would deny it. Standard input still works, and is the better choice on a shared machine, where other local users can read command-line arguments (secret-like text is refused either way).
 
 - **Fixed tables.** The helper sets the ID, title, control, severity, confidence, impact, remediation, references and source, so the same problem always gets the same finding.
-  - IDs are `CORE-F-` plus the first 12 hex characters of `sha256(tool|rule|path|line|title)`.
+  - IDs are `CORE-F-` plus the first 12 hex characters of `sha256(tool|rule|path|title|n|code)`. For a planted instruction, `code` is the text of its line, so the finding keeps its ID when the text moves.
   - Severity of a failed control: `medium` for CORE-004, `high` for the others. A planted instruction is CORE-002, `medium`, confidence `high`.
 - **Merge.** Findings are never deleted.
   - A finding reported again keeps its `first_seen`. A `fixed` one reopens. The owner's marks `accepted-risk` and `false-positive` stay.

@@ -114,6 +114,17 @@ A control enforced in CI is `pass` only when both are true (spec §10):
 - the latest completed default-branch run of that job passed.
 
 1. Find the workflow: read the files in `.github/workflows/` and find the job that runs the tool named in `verified_by.tools` (for example a `gitleaks` step for APPSEC-020). No such job: `fail` for an in-scope control, with "no CI job runs <tool>".
+
+   A job that calls `sdlc-guardrails` runs its tools inside the called workflow, so the application's file does not name them. Match such a job by its `uses:` line, `Secure-SDLC-Agents/sdlc-guardrails/.github/workflows/<file>@<ref>`:
+
+   | Called file | Controls | Job name in step 3 ends with |
+   |---|---|---|
+   | `scan.yml` | APPSEC-020, APPSEC-030, APPSEC-040, CICD-001 | `/ Scan` |
+   | `node-quality.yml` | TEST-001 | `/ Lint, types and tests` |
+
+   - The owner in the `uses:` line must be exactly `Secure-SDLC-Agents`. A copy under another owner is a job like any other: judge what it runs.
+   - `<ref>` must be a full 40-character commit SHA. A tag or a branch can change later: CICD-001 is `fail`.
+   - The scan does not check for automatic dependency updates. For APPSEC-040, also do that part of the manual check.
 2. Latest completed run on the default branch:
 
    ```bash
@@ -132,4 +143,4 @@ A control enforced in CI is `pass` only when both are true (spec §10):
 | `failure`, `cancelled` or `timed_out` | `fail` |
 | No completed run, or `skipped` | `unverified` |
 
-Until `sdlc-guardrails` is released, workflow and job names differ per repository, so step 1 is a judgment: name the file and the job you matched.
+Other workflows have their own file and job names, so step 1 is a judgment there: name the file and the job you matched.

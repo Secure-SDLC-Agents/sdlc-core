@@ -29,7 +29,9 @@ standard input. The object:
 The caller gives only reasons, locations and evidence. Ids, titles, controls, severities,
 confidence, impact, remediation, references and sources come from fixed tables, so the same
 problem always gets the same finding. Ids are stable fingerprints (agent design standard section 7):
-CORE-F- and the first 12 hex characters of sha256(tool|rule|path|line|title).
+CORE-F- and the first 12 hex characters of sha256(tool|rule|path|title|n|code). For a planted
+instruction, `code` is the text of its line, so the finding and the owner's mark on it survive when
+the text moves. `n` numbers equal lines of one file. Without a readable line, `code` is its number.
 
 Merge with the existing file. Findings are never deleted:
 - a finding reported again keeps its first_seen; a `fixed` one is reopened; the owner's marks
@@ -89,6 +91,8 @@ MAX_TEXT = 1000  # evidence and impact, as in the findings schema
 MAX_ERRORS = 20
 MAX_LISTED = 100  # findings in the report, as in sdlc-gate
 MAX_GITIGNORE_BYTES = 1_000_000
+MAX_SOURCE_BYTES = 5_000_000
+MAX_CODE = 200  # characters of a flagged line that count for its id
 
 # What a failed CORE control points at, how severe it is and how to fix it. High for the controls
 # that keep out unapproved phases, unreviewed changes, expired risks and unguarded agents; medium for
@@ -156,8 +160,8 @@ class InputProblem(Exception):
     """The input cannot be used; the message never quotes the input's text."""
 
 
-def fingerprint(tool: str, rule: str, path: str, line: Optional[int], title: str) -> str:
-    text = "|".join((tool, rule, path, "" if line is None else str(line), title))
+def fingerprint(tool: str, rule: str, path: str, title: str, code: str = "", number: int = 1) -> str:
+    text = "|".join((tool, rule, path, title, str(number), code))
     return f"{DOMAIN}-F-{hashlib.sha256(text.encode('utf-8')).hexdigest()[:12]}"
 
 
@@ -291,7 +295,7 @@ def control_finding(control: Dict[str, Any], reason: str, version: Optional[str]
     if version:
         source["version"] = version
     finding: Dict[str, Any] = {
-        "id": fingerprint(PRODUCER, control["id"], location["path"], None, title),
+        "id": fingerprint(PRODUCER, control["id"], location["path"], title),
         "control": control["id"],
         "severity": table["severity"],
         "confidence": "high",
@@ -305,7 +309,28 @@ def control_finding(control: Dict[str, Any], reason: str, version: Optional[str]
     return finding
 
 
-def audit_finding(item: Dict[str, Any], version: Optional[str]) -> Dict[str, Any]:
+def flagged_text(project: Path, path: str, line: Optional[int]) -> str:
+    """The text of a line without extra white space. It is only hashed, never written."""
+    if line is None:
+        return ""
+    try:
+        lines = read_text(project / path, MAX_SOURCE_BYTES).split("\n")
+    except FileProblem:
+        lines = []
+    return " ".join(lines[line - 1].split())[:MAX_CODE] if line <= len(lines) else f"line {line}"
+
+
+def audit_findings(items: List[Dict[str, Any]], project: Path, version: Optional[str]) -> List[Dict[str, Any]]:
+    keys = [(item["rule"], item["path"], flagged_text(project, item["path"], item["line"])) for item in items]
+    lines: Dict[Tuple[str, str, str], Set[int]] = {}
+    for key, item in zip(keys, items):
+        lines.setdefault(key, set()).add(item["line"] or 0)
+    return [
+        audit_finding(item, key[2], sorted(lines[key]).index(item["line"] or 0) + 1, version) for key, item in zip(keys, items)
+    ]
+
+
+def audit_finding(item: Dict[str, Any], code: str, number: int, version: Optional[str]) -> Dict[str, Any]:
     rule = AUDIT_RULES[item["rule"]]
     title = _clip(rule["title"].format(path=item["path"]), MAX_TITLE)
     location: Dict[str, Any] = {"path": item["path"]}
@@ -315,7 +340,7 @@ def audit_finding(item: Dict[str, Any], version: Optional[str]) -> Dict[str, Any
     if version:
         source["version"] = version
     return {
-        "id": fingerprint(AUDITOR, item["rule"], item["path"], item["line"], title),
+        "id": fingerprint(AUDITOR, item["rule"], item["path"], title, code, number),
         "control": rule["control"],
         "severity": rule["severity"],
         "confidence": rule["confidence"],
@@ -504,7 +529,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     reported = [control_finding(core[control], reason, version) for control, reason in request["failed"].items()]
     audit = request["audit"]
     if audit is not None:
-        reported += [audit_finding(item, version) for item in audit["findings"]]
+        reported += audit_findings(audit["findings"], project, version)
     scanned = set(audit["scanned"]) if audit is not None else None
     findings, changes = merge(existing["findings"] if existing else [], reported, set(request["checked"]), scanned, today)
 

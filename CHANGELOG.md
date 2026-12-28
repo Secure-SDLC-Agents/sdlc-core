@@ -6,6 +6,14 @@ All notable changes to this plugin are documented here. The format follows [Keep
 
 ### Fixed
 - `sdlc-gate`: a finding in `.sdlc/findings/sdlc.json` that is not core's own (its id does not start with `CORE-F-`) counts and can block like any other finding. Before, the file name alone kept it from blocking. The gate also warns about it.
+- `/sdlc:gate`: a job that calls `sdlc-guardrails` counts for the controls it enforces. The scanners run inside the called workflow, so the instructions to look for them in the application's own files led to "no CI job runs gitleaks".
+- `scripts/check_vendored.py` tries again after a network or server error.
+
+### Changed
+- `sdlc-findings`: the ID of a planted instruction contains the text of its line, not the line number (sdlc-hub decision D23), so the owner's mark on it survives when the text moves. Every core ID changes once: the next `/sdlc:status` or `/sdlc:gate` marks an old open finding as `fixed` and adds it again.
+
+### Added
+- `engines.claude-code` in `plugin.json`: Claude Code 2.1.334 or later.
 
 ## [0.1.0] - 2026-12-08
 
