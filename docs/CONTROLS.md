@@ -20,6 +20,8 @@
 | APPSEC-020 | No secrets in source code, history, images or CI logs | implementation | baseline | always | gitleaks | hook:secret-scan-on-write, ci:secrets |
 | APPSEC-030 | Static analysis on every pull request with no open critical or high result | implementation | baseline | always | Semgrep | ci:sast |
 | APPSEC-040 | Dependencies scanned on every pull request and kept up to date automatically | implementation | baseline | always | OSV-Scanner, package-manager audit | ci:sca |
+| APPSEC-050 | Every source file had a security review after its last change | implementation | standard | always | appsec-check | review:gate |
+| APPSEC-060 | Every security requirement is met in the code, at a named place | implementation | standard | always | appsec-check, appsec/appsec-reviewer | review:gate |
 | TEST-001 | Lint, type check and unit tests run and pass on every pull request | implementation | baseline | TypeScript or JavaScript | CI result | ci:node-quality |
 | CICD-001 | Workflows hardened: actions pinned to commit SHAs, least-privilege token permissions, no unsafe triggers, workflows linted | build | baseline | always | actionlint, zizmor | ci:workflow-security |
 

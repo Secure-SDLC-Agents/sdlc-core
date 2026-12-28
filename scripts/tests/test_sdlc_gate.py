@@ -93,7 +93,7 @@ class GateTest(unittest.TestCase):
         self.assertEqual({key: statuses[key] for key in ("CORE-003", "CORE-004", "CORE-006")}, dict.fromkeys(("CORE-003", "CORE-004", "CORE-006"), "unverified"))
         self.assertEqual(statuses["APPSEC-030"], "pending")
         self.assertEqual({statuses[f"ARCH-00{number}"] for number in range(1, 6)}, {"unverified"})
-        self.assertEqual(result["summary"], {"pass": 3, "fail": 0, "accepted": 0, "unverified": 8, "pending": 5, "not-applicable": 0})
+        self.assertEqual(result["summary"], {"pass": 3, "fail": 0, "accepted": 0, "unverified": 8, "pending": 7, "not-applicable": 0})
         self.assertIn("ARCH-001", result["reasons"][0])
         self.assertIn("CORE-003", result["reasons"][0])
         self.assertEqual(result["warnings"], [])

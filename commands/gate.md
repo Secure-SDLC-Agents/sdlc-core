@@ -42,11 +42,15 @@ For each in-scope control with status `unverified` that the `control-catalog` sk
 - Record each check and its result for the report.
 - Never run a command that changes GitHub. When a check fails, give the owner the fix command from that file, for them to run.
 
-**Plugin checks (local, read-only).** For in-scope `ARCH` controls with status `unverified`, run `architect-check --project . --phase <requirements|design>`: `requirements` for the requirements gate, `design` for every later one.
-- Exit 0 or 1: each control in its `controls` list gets that `pass` or `fail`, with the date and the number of problems as evidence. A `not-applicable` there changes nothing.
-- `command not found`: the plugin `architect` is not enabled here. Leave the controls `unverified` for step 4. Never run the helper from another folder.
-- Exit 2: a document cannot be read. The controls stay `unverified`; show the message.
-- Its `open_threats` are not a verdict: `sdlc-gate` already blocks on the recorded ones.
+**Plugin checks (local, read-only).** For in-scope controls with status `unverified`:
+- `ARCH`: run `architect-check --project . --phase <requirements|design>`, with `requirements` for the requirements gate and `design` for every later one.
+- APPSEC-050 and APPSEC-060: run `appsec-check --project .`.
+
+What the results mean:
+- Exit 0 or 1: each control in its `controls` list gets that `pass` or `fail`, with the date and its number of problems or its `evidence` text as evidence. A `not-applicable` there changes nothing.
+- `command not found`: the plugin (`architect` or `appsec`) is not enabled here. Leave the controls `unverified` for step 4. Never run the helper from another folder.
+- Exit 2: a file cannot be read. The controls stay `unverified`; show the message.
+- `open_threats` and `findings` in the output are not a verdict: `sdlc-gate` already blocks on the recorded ones.
 
 ## 4. Coverage auditor
 

@@ -14,6 +14,7 @@ All notable changes to this plugin are documented here. The format follows [Keep
 
 ### Added
 - Catalog: the controls ARCH-001 to ARCH-005 for requirements, architecture, decision records and the threat model. `/sdlc:gate` settles them with `architect-check` when the plugin `architect` is enabled; without it, the coverage auditor uses the manual checks. **Every gate from the requirements phase on now asks for these documents**, also in an app that has already passed that phase.
+- Catalog: APPSEC-050 (every source file had a security review after its last change) and APPSEC-060 (every security requirement is met at a named place), from the level `standard` on. `/sdlc:gate` settles them with `appsec-check` when the plugin `appsec` is enabled.
 - `engines.claude-code` in `plugin.json`: Claude Code 2.1.334 or later.
 
 ## [0.1.0] - 2026-12-08
