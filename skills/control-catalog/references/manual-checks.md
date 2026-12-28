@@ -62,6 +62,18 @@ Criteria in `.claude/settings.json` (read it; it holds no secrets):
 
 A deny list that is shorter than the one `/sdlc:init` writes is a `fail` with the missing patterns named. The full list is in the `docs-structure` skill.
 
+## ARCH-001 to ARCH-005 Requirements, architecture and threat model (SSDF:PO.1, SSDF:PW.1, ASVS-5.0)
+
+Owner: `architect`. When that plugin is enabled, its `architect-check` settles these controls (`/sdlc:gate`, step 3). Without it, judge the documents:
+
+- **ARCH-001**, `docs/sdlc/01-requirements.md`: each requirement has an id and an acceptance criterion that a test can check; each quality target has a number; the data that the app keeps is listed with its classification and retention; no question is open.
+- **ARCH-002**, same file: it names an ASVS 5.0 level (at least 1 for `baseline`, 2 for `standard`, 3 for `high`), decides for each of the 17 chapters whether it applies, with a reason for each "no", and has at least one security requirement for each chapter that applies.
+- **ARCH-003**, `docs/sdlc/02-architecture.md`: components with their trust zones, data flows with their protection, a diagram, and for each quality and security requirement the place where it is met.
+- **ARCH-004**, `docs/sdlc/adr/`: at least one record; each one has a context, two or more options, a decision and its consequences, and none is still proposed.
+- **ARCH-005**, `docs/sdlc/03-threat-model.md`: every component and data flow of the architecture was analysed, the owner rated the threats, and each mitigation names a requirement. An open high threat is a finding, or it is accepted in `.sdlc/exceptions.yaml`. In a public repository the file must not describe open threats: only the owner can confirm their number.
+
+A missing document is a `fail` for its controls. Fix: `/architect:requirements`, `/architect:design`, `/architect:adr` and `/architect:threat-model`.
+
 ## APPSEC-020 No secrets in code, history, images or logs (ASVS-5.0:V13, CWE-798, SSDF:PS.1)
 
 Owner: `appsec`. Baseline CI job: `sdlc-guardrails` (`ci:secrets`).

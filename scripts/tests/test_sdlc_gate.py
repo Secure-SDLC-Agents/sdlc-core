@@ -92,13 +92,16 @@ class GateTest(unittest.TestCase):
         self.assertEqual({key: statuses[key] for key in ("CORE-001", "CORE-002", "CORE-005")}, dict.fromkeys(("CORE-001", "CORE-002", "CORE-005"), "pass"))
         self.assertEqual({key: statuses[key] for key in ("CORE-003", "CORE-004", "CORE-006")}, dict.fromkeys(("CORE-003", "CORE-004", "CORE-006"), "unverified"))
         self.assertEqual(statuses["APPSEC-030"], "pending")
-        self.assertEqual(result["summary"], {"pass": 3, "fail": 0, "accepted": 0, "unverified": 3, "pending": 5, "not-applicable": 0})
-        self.assertIn("CORE-003, CORE-004, CORE-006", result["reasons"][0])
+        self.assertEqual({statuses[f"ARCH-00{number}"] for number in range(1, 6)}, {"unverified"})
+        self.assertEqual(result["summary"], {"pass": 3, "fail": 0, "accepted": 0, "unverified": 8, "pending": 5, "not-applicable": 0})
+        self.assertIn("ARCH-001", result["reasons"][0])
+        self.assertIn("CORE-003", result["reasons"][0])
         self.assertEqual(result["warnings"], [])
         self.assertIn("verified by tools gh:rulesets", self.control(result, "CORE-003")["reason"])
 
     def test_pass_when_every_in_scope_control_is_settled(self):
-        items = [exception(f"control: {control}", id=f"EXC-00{index}") for index, control in enumerate(("CORE-003", "CORE-004", "CORE-006"), 1)]
+        controls = ("CORE-003", "CORE-004", "CORE-006", "ARCH-001", "ARCH-002", "ARCH-003", "ARCH-004", "ARCH-005")
+        items = [exception(f"control: {control}", id=f"EXC-00{index}") for index, control in enumerate(controls, 1)]
         code, result = self.gate(exceptions=exceptions_yaml(*items))
         self.assertEqual((code, result["verdict"]), (0, "pass"), result["reasons"])
         self.assertEqual(self.statuses(result)["CORE-003"], "accepted")

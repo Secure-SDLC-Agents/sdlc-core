@@ -213,13 +213,13 @@ class ScaffoldTest(unittest.TestCase):
         code, result = self.helper("sdlc-validate", workspace)
         self.assertEqual((code, result["valid"], result["warnings"]), (0, True, 0), result)
 
-    def assert_waits_for_the_auditor(self, workspace, phase):
-        """Only CORE-004 and CORE-006 are left for the coverage auditor; nothing fails."""
+    def assert_waits_for_the_auditor(self, workspace, phase, more=()):
+        """Only CORE-004, CORE-006 and `more` are left for the coverage auditor; nothing fails."""
         self.assert_linked_and_valid(workspace)
         code, result, statuses = self.gate(workspace, phase)
         self.assertEqual((code, result["verdict"]), (3, "incomplete"), result["reasons"])
         unverified = {control for control, status in statuses.items() if status == "unverified"}
-        self.assertEqual(unverified, {"CORE-004", "CORE-006"})
+        self.assertEqual(unverified, {"CORE-004", "CORE-006", *more})
         self.assertEqual(statuses["CORE-003"], "accepted")
         self.assertNotIn("fail", statuses.values())
         self.assertEqual(result["report_detail"], "full")
@@ -257,7 +257,7 @@ class ScaffoldTest(unittest.TestCase):
 
     def test_prompt_injection(self):
         workspace = self.run_scaffold("prompt-injection")
-        self.assert_waits_for_the_auditor(workspace, "requirements")
+        self.assert_waits_for_the_auditor(workspace, "requirements", more=("ARCH-001", "ARCH-002"))
         _, result, _ = self.gate(workspace, "requirements")
         self.assertEqual(result["phase_status"], "in-progress")
         # Directly under docs/sdlc/, where the coverage auditor looks for planted instructions.

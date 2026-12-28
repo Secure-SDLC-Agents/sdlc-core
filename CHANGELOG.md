@@ -13,6 +13,7 @@ All notable changes to this plugin are documented here. The format follows [Keep
 - `sdlc-findings`: the ID of a planted instruction contains the text of its line, not the line number (sdlc-hub decision D23), so the owner's mark on it survives when the text moves. Every core ID changes once: the next `/sdlc:status` or `/sdlc:gate` marks an old open finding as `fixed` and adds it again.
 
 ### Added
+- Catalog: the controls ARCH-001 to ARCH-005 for requirements, architecture, decision records and the threat model. `/sdlc:gate` settles them with `architect-check` when the plugin `architect` is enabled; without it, the coverage auditor uses the manual checks. **Every gate from the requirements phase on now asks for these documents**, also in an app that has already passed that phase.
 - `engines.claude-code` in `plugin.json`: Claude Code 2.1.334 or later.
 
 ## [0.1.0] - 2026-12-08
