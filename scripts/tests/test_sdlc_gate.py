@@ -246,6 +246,23 @@ class GateTest(unittest.TestCase):
         self.assertEqual(result["verdict"], "fail")
         self.assertIn(".sdlc/findings/sdlc.json has errors", result["reasons"][-1])
 
+    def test_another_tools_finding_in_the_core_file_blocks(self):
+        # The file name alone must not hide a finding from the gate.
+        mixed = findings_file(
+            finding(id="CORE-F-00000000000a", control="CORE-004", severity="critical"),
+            finding(id="APPSEC-F-00000000000b", control="APPSEC-030", severity="critical"),
+        )
+        code, result = self.gate(state=IMPLEMENTATION_STATE, findings={"sdlc.json": mixed}, exceptions=exceptions_yaml())
+        self.assertEqual((code, result["verdict"]), (1, "fail"))
+        self.assertEqual([entry["id"] for entry in result["findings"]["blocking"]], ["APPSEC-F-00000000000b"])
+        self.assertEqual(result["findings"]["blocking"][0]["file"], ".sdlc/findings/sdlc.json")
+        self.assertEqual((result["findings"]["core_open"]["critical"], result["findings"]["open"]["critical"]), (1, 1))
+        self.assertTrue(any("1 finding(s) that are not core's own, for example APPSEC-F-00000000000b" in warning
+                            for warning in result["warnings"]))
+        accepted = self.gate(state=IMPLEMENTATION_STATE, findings={"sdlc.json": mixed},
+                             exceptions=exceptions_yaml(exception("finding: APPSEC-F-00000000000b")))[1]
+        self.assertEqual((accepted["findings"]["blocking_total"], accepted["findings"]["accepted_total"]), (0, 1))
+
     def test_core_accepted_risk_counts_as_open(self):
         core = findings_file(finding(id="CORE-F-00000000000a", control="CORE-003", status="accepted-risk"))
         code, result = self.gate(state=IMPLEMENTATION_STATE, findings={"sdlc.json": core})
