@@ -82,6 +82,50 @@
           "evidence": [
             "docs/sdlc/reports/appsec/"
           ]
+        },
+        {
+          "id": "APPSEC-050",
+          "title": "Every source file had a security review after its last change",
+          "description": "Scanners do not see missing authorization or broken business rules, so somebody has to read the code.",
+          "phase": "implementation",
+          "level": "standard",
+          "refs": [
+            "SSDF:PW.7"
+          ],
+          "verified_by": {
+            "tools": [
+              "appsec-check"
+            ]
+          },
+          "enforced_in": [
+            "review:gate"
+          ],
+          "evidence": [
+            "docs/sdlc/reports/appsec/review.json"
+          ]
+        },
+        {
+          "id": "APPSEC-060",
+          "title": "Every security requirement is met in the code, at a named place",
+          "description": "A requirement that nobody traced to the code is only an intention.",
+          "phase": "implementation",
+          "level": "standard",
+          "refs": [
+            "SSDF:PW.7",
+            "ASVS-5.0"
+          ],
+          "verified_by": {
+            "tools": [
+              "appsec-check"
+            ],
+            "agent": "appsec/appsec-reviewer"
+          },
+          "enforced_in": [
+            "review:gate"
+          ],
+          "evidence": [
+            "docs/sdlc/reports/appsec/review.json"
+          ]
         }
       ]
     },

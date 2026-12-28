@@ -87,6 +87,8 @@ Every control has an ID such as `CORE-003`. Its prefix names the domain, and the
 | APPSEC-020 No secrets in code, history, images or logs | implementation | gitleaks | ASVS-5.0:V13, CWE-798, SSDF:PS.1 |
 | APPSEC-030 Static analysis on every PR | implementation | Semgrep | SSDF:PW.7 |
 | APPSEC-040 Dependencies scanned and updated | implementation | OSV-Scanner, package-manager audit | SSDF:PW.4, SSDF:RV.1, CWE-1395, OWASP-Top10-2025:A03 |
+| APPSEC-050 Every source file reviewed after its last change | implementation | `appsec-check` | SSDF:PW.7 |
+| APPSEC-060 Every security requirement met at a named place | implementation | `appsec-check`; review | SSDF:PW.7, ASVS-5.0 |
 | TEST-001 Lint, type check, unit tests on every PR (TypeScript/JavaScript) | implementation | CI result | SSDF:PW.8 |
 | CICD-001 Workflows hardened | build | actionlint, zizmor | CICD-SEC-3, CICD-SEC-4, SSDF:PO.3 |
 

@@ -102,6 +102,15 @@ Manual checklist:
 - Dependabot or Renovate is configured (`.github/dependabot.yml` or `renovate.json`).
 - A lockfile is committed.
 
+## APPSEC-050 and APPSEC-060 Security review of the code (SSDF:PW.7, ASVS-5.0)
+
+Owner: `appsec`. When that plugin is enabled, its `appsec-check` settles both controls (`/sdlc:gate`, step 3). Without it, judge the evidence:
+
+- **APPSEC-050:** a person or a tool that understands authorization and business rules reviewed the code. A report or an approved pull request review names the commit or the files, and no source file changed after it. A clean scan is not such a review.
+- **APPSEC-060:** for each `SEC` requirement in `docs/sdlc/01-requirements.md`, name the file and line that meets it, or what meets it outside the code, confirmed by the owner. One entry point without the protection means that the requirement is not met.
+
+Without that evidence the controls stay `unverified`. Fix: `/appsec:review`.
+
 ## TEST-001 Lint, type check and unit tests on every PR (SSDF:PW.8)
 
 Applies to TypeScript and JavaScript. Owner: `testing`. Baseline CI job: `sdlc-guardrails` (`ci:node-quality`).
