@@ -79,6 +79,11 @@ Every control has an ID such as `CORE-003`. Its prefix names the domain, and the
 | CORE-004 Security policy with a private reporting channel | inception | file review; `gh` when public | SSDF:RV.1 |
 | CORE-005 Risk exceptions valid and current | every gate | `sdlc-gate` | SSDF:RV.2 |
 | CORE-006 Agent guardrails active | inception | `sdlc-gate`, settings review | SSDF:PO.5, OWASP-LLM-2025:LLM06 |
+| ARCH-001 Testable requirements | requirements | `architect-check` | SSDF:PO.1 |
+| ARCH-002 Security requirements from ASVS 5.0 | requirements | `architect-check`; review | SSDF:PO.1, ASVS-5.0 |
+| ARCH-003 Architecture with data flows and requirement coverage | design | `architect-check`; review | SSDF:PW.1 |
+| ARCH-004 Decision records | design | `architect-check` | SSDF:PW.1 |
+| ARCH-005 Threat model; high threats mitigated or accepted | design | `architect-check`, `sdlc-gate`; review | SSDF:PW.1 |
 | APPSEC-020 No secrets in code, history, images or logs | implementation | gitleaks | ASVS-5.0:V13, CWE-798, SSDF:PS.1 |
 | APPSEC-030 Static analysis on every PR | implementation | Semgrep | SSDF:PW.7 |
 | APPSEC-040 Dependencies scanned and updated | implementation | OSV-Scanner, package-manager audit | SSDF:PW.4, SSDF:RV.1, CWE-1395, OWASP-Top10-2025:A03 |

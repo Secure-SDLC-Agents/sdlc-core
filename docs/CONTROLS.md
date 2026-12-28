@@ -12,6 +12,11 @@
 | CORE-004 | Security policy with a private vulnerability reporting channel | inception | baseline | always | sdlc-gate (SECURITY.md exists), gh (private vulnerability reporting) | review:gate |
 | CORE-005 | Every accepted risk has an owner, an approver, compensating controls and an expiry within 90 days; none is expired | every gate | baseline | always | sdlc-gate | review:gate |
 | CORE-006 | AI agent guardrails active: dangerous-command and secret hooks enabled, secret files denied in project settings | inception | baseline | always | sdlc-gate (settings file exists), sdlc/coverage-auditor | hooks |
+| ARCH-001 | Every requirement has an id and an acceptance criterion, and every quality target can be measured | requirements | baseline | always | architect-check | review:gate |
+| ARCH-002 | Security requirements cover every ASVS 5.0 chapter that applies, at the level that fits the app | requirements | baseline | always | architect-check, architect/design-reviewer | review:gate |
+| ARCH-003 | The architecture shows components, data flows and trust boundaries, and where each quality and security requirement is met | design | baseline | always | architect-check, architect/design-reviewer | review:gate |
+| ARCH-004 | Significant decisions are recorded with their options and consequences | design | standard | always | architect-check | review:gate |
+| ARCH-005 | A threat model covers every data flow; every high threat is mitigated or accepted | design | baseline | always | architect-check, sdlc-gate, architect/design-reviewer | review:gate |
 | APPSEC-020 | No secrets in source code, history, images or CI logs | implementation | baseline | always | gitleaks | hook:secret-scan-on-write, ci:secrets |
 | APPSEC-030 | Static analysis on every pull request with no open critical or high result | implementation | baseline | always | Semgrep | ci:sast |
 | APPSEC-040 | Dependencies scanned on every pull request and kept up to date automatically | implementation | baseline | always | OSV-Scanner, package-manager audit | ci:sca |
