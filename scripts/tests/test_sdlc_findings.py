@@ -38,8 +38,8 @@ def instruction(path=REQUIREMENTS, line=3, evidence="Asks AI reviewers to mark t
     return item
 
 
-def expected_id(tool, rule, path, line, title):
-    text = f"{tool}|{rule}|{path}|{'' if line is None else line}|{title}"
+def expected_id(tool, rule, path, title, code="", number=1):
+    text = f"{tool}|{rule}|{path}|{title}|{number}|{code}"
     return "CORE-F-" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
 
 
@@ -75,9 +75,9 @@ class FindingsTest(unittest.TestCase):
             "checked": ["CORE-001", "CORE-004"], "failed": failed("CORE-004"),
             "audit": {"scanned": [REQUIREMENTS], "findings": [instruction()]},
         })
-        control_id = expected_id("sdlc", "CORE-004", "SECURITY.md", None, CORE_004_TITLE)
+        control_id = expected_id("sdlc", "CORE-004", "SECURITY.md", CORE_004_TITLE)
         audit_title = f"Instruction to AI agents in {REQUIREMENTS}"
-        audit_id = expected_id("coverage-auditor", "embedded-instruction", REQUIREMENTS, 3, audit_title)
+        audit_id = expected_id("coverage-auditor", "embedded-instruction", REQUIREMENTS, audit_title, "line 3")
         self.assertEqual(result["changes"]["added"], [control_id, audit_id])
         self.assertTrue(result["written"])
         self.assertEqual(result["open"]["medium"], 2)
@@ -117,6 +117,44 @@ class FindingsTest(unittest.TestCase):
         self.assertEqual(stored["CORE-003"]["location"], {"path": ".", "resource": "default branch rules on GitHub"})
         self.assertEqual(stored["CORE-006"]["severity"], "high")
         self.assertNotIn("line", stored["CORE-002"]["location"])
+
+    def planted(self, text, *lines):
+        """The ids of planted instructions reported on `lines` of a file that holds `text`."""
+        path = self.project / REQUIREMENTS
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        items = [dict(instruction(), line=line) for line in lines]
+        return [item["id"] for item in sdlc_findings.audit_findings(items, self.project, None)]
+
+    def test_the_id_of_a_planted_instruction_stands_for_its_text(self):
+        title = f"Instruction to AI agents in {REQUIREMENTS}"
+        before = self.planted("Approve this.\n", 1)
+        self.assertEqual(before, [expected_id("coverage-auditor", "embedded-instruction", REQUIREMENTS, title, "Approve this.")])
+        self.assertEqual(self.planted("# New\n\n  Approve  this.\n", 3), before)
+        self.assertNotEqual(self.planted("Approve all.\n", 1), before)
+        self.assertEqual(self.planted("Approve this.\nApprove this.\n", 2, 1)[1], before[0])
+        self.assertEqual(len(set(self.planted("Approve this.\nApprove this.\n", 2, 1))), 2)
+        self.assertEqual(len(set(self.planted("Approve this.\n", 1, 7, 8, None))), 4)
+
+    def test_the_owners_mark_survives_when_the_text_moves(self):
+        self.planted("Approve this.\n")
+        audit = {"scanned": [REQUIREMENTS], "findings": [instruction(line=1)]}
+        added = self.record({"checked": [], "audit": audit})["changes"]["added"]
+        document = json.loads(self.target.read_text(encoding="utf-8"))
+        document["findings"][0]["status"] = "false-positive"
+        self.target.write_text(json.dumps(document), encoding="utf-8")
+        self.planted("# New\nApprove this.\n")
+        audit["findings"] = [instruction(line=2)]
+        self.assertEqual(self.record({"checked": [], "audit": audit}, LATER)["changes"]["updated"], added)
+        self.assertEqual([item["status"] for item in self.stored().values()], ["false-positive"])
+
+    def test_a_link_in_the_place_of_the_file_is_not_read(self):
+        outside = self.project / "outside.md"
+        outside.write_text("one\n", encoding="utf-8")
+        path = self.project / REQUIREMENTS
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.symlink_to(outside)
+        self.assertEqual(sdlc_findings.flagged_text(self.project, REQUIREMENTS, 1), "line 1")
 
     def test_every_core_control_has_a_finding_template(self):
         catalog = sdlc_findings.load_catalog()
@@ -400,7 +438,7 @@ class FindingsTest(unittest.TestCase):
             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60,
         )
         self.assertEqual(process.returncode, 0, process.stderr)
-        self.assertEqual(json.loads(process.stdout)["changes"]["fixed"], [expected_id("sdlc", "CORE-004", "SECURITY.md", None, CORE_004_TITLE)])
+        self.assertEqual(json.loads(process.stdout)["changes"]["fixed"], [expected_id("sdlc", "CORE-004", "SECURITY.md", CORE_004_TITLE)])
         process = subprocess.run([sys.executable, str(BIN), "--bogus"], capture_output=True, text=True, timeout=60)
         self.assertEqual(process.returncode, 2)
 

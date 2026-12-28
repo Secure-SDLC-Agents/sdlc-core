@@ -6,7 +6,8 @@ Every *.json file in the schemas folder must be listed in SOURCE, so none escape
 Usage:
   check_vendored.py [--source schemas/SOURCE] [--hub-dir PATH]
 
-Without --hub-dir the files are fetched from GitHub at the recorded commit.
+Without --hub-dir the files are fetched from GitHub at the recorded commit. A network error or a
+server error is tried again, so a short GitHub outage does not fail the check.
 With --hub-dir a local sdlc-hub checkout is used instead (offline, for development).
 
 Exit codes: 0 all files match, 1 at least one file differs or is missing, 2 input error.
@@ -15,11 +16,14 @@ Standard library only (Python 3.9+).
 import argparse
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 HUB_RAW = "https://raw.githubusercontent.com/Secure-SDLC-Agents/sdlc-hub/{commit}/schemas/{name}"
 COMMIT_RE = re.compile(r"^hub_commit:\s*([0-9a-f]{40})\s*$", re.M)
+WAIT_SECONDS = (2, 5)  # before the second and the third attempt
 FILE_RE = re.compile(r"^\s*-\s*([A-Za-z0-9._-]+\.json)\s*$", re.M)
 
 
@@ -36,8 +40,15 @@ def parse_source(text):
 
 def fetch_from_github(commit, name):
     url = HUB_RAW.format(commit=commit, name=name)
-    with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310 - fixed https host
-        return response.read()
+    for wait in (*WAIT_SECONDS, None):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310 - fixed https host
+                return response.read()
+        except OSError as error:  # HTTPError and URLError too
+            wrong_address = isinstance(error, urllib.error.HTTPError) and error.code < 500 and error.code != 429
+            if wait is None or wrong_address:
+                raise
+            time.sleep(wait)
 
 
 def unlisted(schema_dir, files):

@@ -1,7 +1,10 @@
+import io
 import sys
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -26,6 +29,34 @@ class ParseSourceTest(unittest.TestCase):
     def test_rejects_empty_file_list(self):
         with self.assertRaises(ValueError):
             check_vendored.parse_source(f"hub_commit: {COMMIT}\nfiles:\n")
+
+
+class FetchTest(unittest.TestCase):
+    def fetch(self, *answers):
+        """Fetch with a server that gives `answers` one after the other; return (result, waits)."""
+        waits = []
+        with mock.patch("urllib.request.urlopen", side_effect=list(answers)), mock.patch("time.sleep", waits.append):
+            try:
+                return check_vendored.fetch_from_github(COMMIT, "a.json"), waits
+            except OSError as error:
+                return error, waits
+
+    @staticmethod
+    def http(code):
+        return urllib.error.HTTPError("https://example.invalid", code, "x", None, io.BytesIO())
+
+    def test_a_short_outage_is_tried_again(self):
+        for failure in (self.http(503), self.http(429), urllib.error.URLError("reset"), TimeoutError()):
+            with self.subTest(failure):
+                self.assertEqual(self.fetch(failure, failure, io.BytesIO(b"ok")), (b"ok", [2, 5]))
+
+    def test_a_long_outage_is_an_error(self):
+        result, waits = self.fetch(*[self.http(503)] * 3)
+        self.assertEqual((result.code, waits), (503, [2, 5]))
+
+    def test_a_wrong_address_is_not_tried_again(self):
+        result, waits = self.fetch(self.http(404))
+        self.assertEqual((result.code, waits), (404, []))
 
 
 class CompareTest(unittest.TestCase):
