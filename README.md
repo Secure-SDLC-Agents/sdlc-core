@@ -95,6 +95,7 @@ Every helper call is a command of its own, with nothing chained before or after 
   - Nothing overrides a `fail` from the helper.
 - **Public repositories.** `report_detail` is `counts-only`, so the gate report shows counts and control status, not vulnerability details.
 - **Core findings never block.** `.sdlc/findings/sdlc.json` repeats control results, so it is counted in `findings.core_open` and left out of the blocking findings. A control's own earlier failure must not keep it failing.
+  - This holds only for findings with a `CORE-F-` id. Another tool's finding in that file counts and can block like any other.
   - An exception for one of these findings accepts nothing. If the finding belongs to one of the gate's own controls, the exception is invalid and CORE-005 fails, as for any other findings file.
   - A broken `sdlc.json` still fails the gate.
 

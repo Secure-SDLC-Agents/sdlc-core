@@ -25,6 +25,7 @@ MAX_JSON_BYTES = 5_000_000
 # Core's own findings, written by sdlc-findings. sdlc-gate counts them but never lets them block.
 CORE_FINDINGS_NAME = "sdlc.json"
 CORE_FINDINGS_FILE = f".sdlc/findings/{CORE_FINDINGS_NAME}"
+CORE_FINDING_PREFIX = "CORE-F-"  # every id that sdlc-findings writes starts with it
 
 LEVELS = ("baseline", "standard", "high")
 PHASES = (

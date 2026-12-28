@@ -4,6 +4,9 @@ All notable changes to this plugin are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+### Fixed
+- `sdlc-gate`: a finding in `.sdlc/findings/sdlc.json` that is not core's own (its id does not start with `CORE-F-`) counts and can block like any other finding. Before, the file name alone kept it from blocking. The gate also warns about it.
+
 ## [0.1.0] - 2026-12-08
 
 ### Added

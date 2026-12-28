@@ -18,7 +18,9 @@ Core's own findings (.sdlc/findings/sdlc.json, written by sdlc-findings) record 
 CORE controls and the coverage auditor. They are counted in `findings.core_open` (open and
 accepted-risk, like `findings.open`) and never block: a control's own earlier failure must not keep
 it failing. An exception for one of them accepts nothing; one for a finding of the gate's own
-controls is invalid, as for any other findings file. A broken file still fails the gate.
+controls is invalid, as for any other findings file. A broken file still fails the gate. A finding in
+that file whose id does not start with CORE-F- is not core's own: it counts, and can block, like any
+other finding.
 
 Control status (spec section 5):
 - `not-applicable` and `pending`: the control's scope from sdlc-controls is `not-applicable` or
@@ -63,7 +65,8 @@ import risk_exceptions
 import sdlc_controls
 import sdlc_validate
 from sdlc_files import (
-    CATALOG_JSON, CORE_FINDINGS_FILE, PHASES, FileProblem, catalog_controls, load_catalog, safe_path_text, sdlc_dir,
+    CATALOG_JSON, CORE_FINDING_PREFIX, CORE_FINDINGS_FILE, PHASES, FileProblem, catalog_controls, load_catalog,
+    safe_path_text, sdlc_dir,
 )
 
 BLOCKING_SEVERITIES = {"baseline": ("critical",), "standard": ("critical", "high"), "high": ("critical", "high")}
@@ -349,9 +352,17 @@ def evaluate(
     accepting = [item for item in assessed or [] if item["status"] in ("valid", "expiring")]
 
     # Core's own findings repeat control results; letting them block would keep a fixed control failing.
-    core_files = [data for file, data in loaded["findings"] if file == CORE_FINDINGS_FILE]
-    others = [(file, data) for file, data in loaded["findings"] if file != CORE_FINDINGS_FILE]
-    core_findings = {finding["id"]: finding for data in core_files for finding in data["findings"]}
+    # Core's own means the id, not only the file: another tool's finding in that file counts like any other.
+    core_findings: Dict[str, Dict[str, Any]] = {}
+    others: List[Tuple[str, Dict[str, Any]]] = []
+    foreign: List[str] = []
+    for file, data in loaded["findings"]:
+        if file == CORE_FINDINGS_FILE:
+            own = {finding["id"]: finding for finding in data["findings"] if finding["id"].startswith(CORE_FINDING_PREFIX)}
+            core_findings.update(own)
+            data = dict(data, findings=[finding for finding in data["findings"] if finding["id"] not in own])
+            foreign += [finding["id"] for finding in data["findings"]]
+        others.append((file, data))
     findings = classify_findings(others, level, accepting, core_findings)
     # Counted like findings.open: accepted-risk accepts nothing by itself, so it stays open.
     core_open = {severity: 0 for severity in SEVERITIES}
@@ -397,6 +408,11 @@ def evaluate(
 
     warnings = list(scoped["warnings"]) + findings["warnings"]
     warnings += [warning for report in reports if report["file"].startswith(".sdlc/findings") for warning in report["warnings"]]
+    if foreign:
+        warnings.append(
+            f"{CORE_FINDINGS_FILE} holds {len(foreign)} finding(s) that are not core's own, for example {foreign[0]}; "
+            "they count like any other finding. Each plugin writes a file of its own"
+        )
     current = state["current_phase"]
     if PHASES.index(phase) > PHASES.index(current):
         warnings.append(f"the gate is for the {phase} phase, but the current phase is {current}")
