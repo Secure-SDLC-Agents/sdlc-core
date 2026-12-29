@@ -46,10 +46,11 @@ For each in-scope control with status `unverified` that the `control-catalog` sk
 - `ARCH`: run `architect-check --project . --phase <requirements|design>`, with `requirements` for the requirements gate and `design` for every later one.
 - APPSEC-050 and APPSEC-060: run `appsec-check --project .`.
 - TEST-010 and TEST-020: run `testing-check --project .`. It reads the last recorded test run and starts no tests.
+- CICD-010 and CICD-020: run `cicd-check --project .`. It reads the workflow files. A `pass` says nothing about settings on GitHub: CORE-003 stays a check of its own.
 
 What the results mean:
 - Exit 0 or 1: each control in its `controls` list gets that `pass` or `fail`, with the date and its number of problems or its `evidence` text as evidence. A `not-applicable` there changes nothing.
-- `command not found`: the plugin (`architect`, `appsec` or `testing`) is not enabled here. Leave the controls `unverified` for step 4. Never run the helper from another folder.
+- `command not found`: the plugin (`architect`, `appsec`, `testing` or `cicd`) is not enabled here. Leave the controls `unverified` for step 4. Never run the helper from another folder.
 - Exit 2: a file cannot be read. The controls stay `unverified`; show the message.
 - `open_threats` and `findings` in the output are not a verdict: `sdlc-gate` already blocks on the recorded ones.
 

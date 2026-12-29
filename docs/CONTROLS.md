@@ -26,5 +26,7 @@
 | TEST-010 | Every functional and security requirement has a passing test that names it, or a recorded other check | implementation | standard | always | testing-check, testing/test-reviewer | review:gate |
 | TEST-020 | Test coverage meets the targets of the test strategy, and no source file is left out | implementation | standard | always | testing-check | review:gate |
 | CICD-001 | Workflows hardened: actions pinned to commit SHAs, least-privilege token permissions, no unsafe triggers, workflows linted | build | baseline | always | actionlint, zizmor | ci:workflow-security |
+| CICD-010 | The shared guardrails run on every pull request and on the default branch, at a release commit, and nothing skips them | build | standard | always | cicd-check | review:gate |
+| CICD-020 | Deployments use short-lived credentials and an environment whose approval is documented | build | standard | always | cicd-check, cicd/pipeline-reviewer | review:gate |
 
 Standard references for each control are in the catalog files.

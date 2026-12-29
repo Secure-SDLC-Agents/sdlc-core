@@ -274,6 +274,52 @@
           "evidence": [
             "docs/sdlc/reports/cicd/"
           ]
+        },
+        {
+          "id": "CICD-010",
+          "title": "The shared guardrails run on every pull request and on the default branch, at a release commit, and nothing skips them",
+          "description": "A linter judges the workflows that exist. It does not notice a check that was removed, filtered or skipped.",
+          "phase": "build",
+          "level": "standard",
+          "refs": [
+            "CICD-SEC-1",
+            "SSDF:PO.3"
+          ],
+          "verified_by": {
+            "tools": [
+              "cicd-check"
+            ]
+          },
+          "enforced_in": [
+            "review:gate"
+          ],
+          "evidence": [
+            ".github/workflows/"
+          ]
+        },
+        {
+          "id": "CICD-020",
+          "title": "Deployments use short-lived credentials and an environment whose approval is documented",
+          "description": "A permanent key works for everybody who copies it, and without an environment nothing can ask for an approval.",
+          "phase": "build",
+          "level": "standard",
+          "refs": [
+            "CICD-SEC-1",
+            "CICD-SEC-6"
+          ],
+          "verified_by": {
+            "tools": [
+              "cicd-check"
+            ],
+            "agent": "cicd/pipeline-reviewer"
+          },
+          "enforced_in": [
+            "review:gate"
+          ],
+          "evidence": [
+            ".github/workflows/",
+            "docs/sdlc/05-pipeline.md"
+          ]
         }
       ]
     },
