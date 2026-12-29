@@ -138,3 +138,12 @@ Manual checklist for every file in `.github/workflows/`:
 - No `pull_request_target` or `workflow_run` trigger checks out or runs code from the pull request.
 - No `${{ github.event.* }}` text is expanded inside a `run:` script; pass it through `env:` instead.
 - actionlint and zizmor run in CI, and their latest default-branch run passed.
+
+## CICD-010 and CICD-020 Checks that cannot be skipped, and deployments (CICD-SEC-1, CICD-SEC-6, SSDF:PO.3)
+
+Owner: `cicd`. When that plugin is enabled, its `cicd-check` settles both controls (`/sdlc:gate`, step 3). Without it, judge the files in `.github/workflows/`:
+
+- **CICD-010:** a job calls `scan.yml` of `Secure-SDLC-Agents/sdlc-guardrails` at a full commit, and `node-quality.yml` too for TypeScript or JavaScript. The workflow runs on `pull_request` and on pushes to the default branch, without a filter for paths. The job has no `if` and no `needs`: GitHub counts a skipped job as passed.
+- **CICD-020:** no permanent key of a cloud or a server is used, also not as a secret. Each job that signs in names an environment, and `docs/sdlc/05-pipeline.md` says for each environment who approves, which role it uses and what starts it. An app without deployments passes.
+
+Without that evidence the controls stay `unverified`. Fix: `/cicd:setup` or `/cicd:harden`.

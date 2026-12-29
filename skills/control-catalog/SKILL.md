@@ -93,6 +93,8 @@ Every control has an ID such as `CORE-003`. Its prefix names the domain, and the
 | TEST-010 Every requirement has a passing test that names it, or another check | implementation | `testing-check`; review | SSDF:PW.8 |
 | TEST-020 Coverage meets the strategy's targets, no file left out | implementation | `testing-check` | SSDF:PW.8 |
 | CICD-001 Workflows hardened | build | actionlint, zizmor | CICD-SEC-3, CICD-SEC-4, SSDF:PO.3 |
+| CICD-010 Shared guardrails run on every PR, nothing skips them | build | `cicd-check` | CICD-SEC-1, SSDF:PO.3 |
+| CICD-020 Deployments: short-lived credentials, documented environments | build | `cicd-check`; review | CICD-SEC-1, CICD-SEC-6 |
 
 The repository's `docs/CONTROLS.md` lists the same IDs.
 
