@@ -119,6 +119,15 @@ Manual checklist:
 - A workflow on every pull request runs lint, the type check (`tsc --noEmit`) and the unit tests.
 - The latest default-branch run passed.
 
+## TEST-010 and TEST-020 Requirements and coverage (SSDF:PW.8)
+
+Owner: `testing`. When that plugin is enabled, its `testing-check` settles both controls (`/sdlc:gate`, step 3). Without it, judge the evidence:
+
+- **TEST-010:** for each `FR` and `SEC` requirement in `docs/sdlc/01-requirements.md`, name the file and line of a test that would fail if the requirement were broken, and the run in which it passed on this code. A skipped test is no evidence. For a requirement that a test cannot prove, name the other check and where the owner confirmed it.
+- **TEST-020:** a coverage report of this code meets the targets in `docs/sdlc/04-test-strategy.md`. Compare its files with the source files: a file that no test loads is often missing from the report and counts as not covered.
+
+Without that evidence the controls stay `unverified`. Fix: `/testing:strategy`, then `/testing:gaps`.
+
 ## CICD-001 Workflows hardened (CICD-SEC-3, CICD-SEC-4, SSDF:PO.3)
 
 Owner: `cicd`. Baseline CI job: `sdlc-guardrails` (`ci:workflow-security`).

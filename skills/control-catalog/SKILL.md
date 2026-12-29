@@ -90,6 +90,8 @@ Every control has an ID such as `CORE-003`. Its prefix names the domain, and the
 | APPSEC-050 Every source file reviewed after its last change | implementation | `appsec-check` | SSDF:PW.7 |
 | APPSEC-060 Every security requirement met at a named place | implementation | `appsec-check`; review | SSDF:PW.7, ASVS-5.0 |
 | TEST-001 Lint, type check, unit tests on every PR (TypeScript/JavaScript) | implementation | CI result | SSDF:PW.8 |
+| TEST-010 Every requirement has a passing test that names it, or another check | implementation | `testing-check`; review | SSDF:PW.8 |
+| TEST-020 Coverage meets the strategy's targets, no file left out | implementation | `testing-check` | SSDF:PW.8 |
 | CICD-001 Workflows hardened | build | actionlint, zizmor | CICD-SEC-3, CICD-SEC-4, SSDF:PO.3 |
 
 The repository's `docs/CONTROLS.md` lists the same IDs.

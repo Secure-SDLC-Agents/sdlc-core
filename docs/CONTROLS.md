@@ -23,6 +23,8 @@
 | APPSEC-050 | Every source file had a security review after its last change | implementation | standard | always | appsec-check | review:gate |
 | APPSEC-060 | Every security requirement is met in the code, at a named place | implementation | standard | always | appsec-check, appsec/appsec-reviewer | review:gate |
 | TEST-001 | Lint, type check and unit tests run and pass on every pull request | implementation | baseline | TypeScript or JavaScript | CI result | ci:node-quality |
+| TEST-010 | Every functional and security requirement has a passing test that names it, or a recorded other check | implementation | standard | always | testing-check, testing/test-reviewer | review:gate |
+| TEST-020 | Test coverage meets the targets of the test strategy, and no source file is left out | implementation | standard | always | testing-check | review:gate |
 | CICD-001 | Workflows hardened: actions pinned to commit SHAs, least-privilege token permissions, no unsafe triggers, workflows linted | build | baseline | always | actionlint, zizmor | ci:workflow-security |
 
 Standard references for each control are in the catalog files.
