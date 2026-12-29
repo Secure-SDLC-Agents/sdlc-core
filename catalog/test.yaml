@@ -14,3 +14,26 @@ controls:
       tools: [ci-result]
     enforced_in: ["ci:node-quality"]
     evidence: [docs/sdlc/reports/testing/]
+
+  - id: TEST-010
+    title: Every functional and security requirement has a passing test that names it, or a recorded other check
+    description: Without this link nobody notices that a requirement was never tested, or that its test is skipped.
+    phase: implementation
+    level: standard
+    refs: ["SSDF:PW.8"]
+    verified_by:
+      tools: [testing-check]
+      agent: testing/test-reviewer
+    enforced_in: ["review:gate"]
+    evidence: [docs/sdlc/reports/testing/results.json]
+
+  - id: TEST-020
+    title: Test coverage meets the targets of the test strategy, and no source file is left out
+    description: Coverage tools leave out files that no test loads, so the percentage alone can hide untested code.
+    phase: implementation
+    level: standard
+    refs: ["SSDF:PW.8"]
+    verified_by:
+      tools: [testing-check]
+    enforced_in: ["review:gate"]
+    evidence: [docs/sdlc/reports/testing/results.json]
