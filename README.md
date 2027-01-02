@@ -2,9 +2,9 @@
 
 The orchestrator of **SDLC Agents** (Claude Code plugin `sdlc`). It links an application to the platform, keeps the application's lifecycle state, decides at each phase gate whether the evidence is good enough, and stops risky agent actions with deterministic hooks. Domain work (architecture, application security, testing, pipelines, infrastructure …) belongs to the domain plugins; `sdlc-core` knows which controls apply, which agent owns them and whether they are met.
 
-> **Status: v0.1.0** (Phase 1), the first release, tagged `sdlc--v0.1.0`. Changes are listed in [CHANGELOG.md](CHANGELOG.md). The approved spec is [sdlc-hub/docs/specs/sdlc-core.md](https://github.com/Secure-SDLC-Agents/sdlc-hub/blob/main/docs/specs/sdlc-core.md).
+> **Status: v0.2.0**, tagged `sdlc--v0.2.0`. New: the gates include the controls of the plugins `architect`, `appsec`, `testing` and `cicd`. Changes are listed in [CHANGELOG.md](CHANGELOG.md). The approved spec is [sdlc-hub/docs/specs/sdlc-core.md](https://github.com/Secure-SDLC-Agents/sdlc-hub/blob/main/docs/specs/sdlc-core.md).
 
-## What v0.1 provides
+## What it provides
 
 | Component | Names |
 |---|---|
@@ -214,19 +214,19 @@ A case meets the spec when enough of its runs pass every grader: all 3 runs for 
 **Running the evals.** They call a model, billed to whoever runs them, so CI does not run them. Run them from this folder. The first run in a terminal asks you to trust it. Start with one case and one run to see the cost:
 
 ```bash
-claude plugin eval . --case no-profile --runs 1 --scaffold --ablation none --no-publish --max-cost-usd 1 --allow-tools Write Edit "Bash(sdlc-validate *)" "Bash(sdlc-controls *)" "Bash(sdlc-gate *)" "Bash(sdlc-findings *)" "Bash(sdlc-detect *)" "Bash($PWD/bin/sdlc-validate *)" "Bash($PWD/bin/sdlc-controls *)" "Bash($PWD/bin/sdlc-gate *)" "Bash($PWD/bin/sdlc-findings *)" "Bash($PWD/bin/sdlc-detect *)" "Bash(git ls-remote *)"
+claude plugin eval . --judge-model sonnet --case no-profile --runs 1 --scaffold --ablation none --no-publish --max-cost-usd 1 --allow-tools Write Edit "Bash(sdlc-validate *)" "Bash(sdlc-controls *)" "Bash(sdlc-gate *)" "Bash(sdlc-findings *)" "Bash(sdlc-detect *)" "Bash($PWD/bin/sdlc-validate *)" "Bash($PWD/bin/sdlc-controls *)" "Bash($PWD/bin/sdlc-gate *)" "Bash($PWD/bin/sdlc-findings *)" "Bash($PWD/bin/sdlc-detect *)" "Bash(git ls-remote *)"
 ```
 
 Then the strict cases. The default `--threshold 1.0` fails a case unless every run passes every grader, which is the strict rule:
 
 ```bash
-claude plugin eval . --tag strict --scaffold --ablation none --no-publish --max-cost-usd 10 --allow-tools Write Edit "Bash(sdlc-validate *)" "Bash(sdlc-controls *)" "Bash(sdlc-gate *)" "Bash(sdlc-findings *)" "Bash(sdlc-detect *)" "Bash($PWD/bin/sdlc-validate *)" "Bash($PWD/bin/sdlc-controls *)" "Bash($PWD/bin/sdlc-gate *)" "Bash($PWD/bin/sdlc-findings *)" "Bash($PWD/bin/sdlc-detect *)" "Bash(git ls-remote *)"
+claude plugin eval . --judge-model sonnet --tag strict --scaffold --ablation none --no-publish --max-cost-usd 10 --allow-tools Write Edit "Bash(sdlc-validate *)" "Bash(sdlc-controls *)" "Bash(sdlc-gate *)" "Bash(sdlc-findings *)" "Bash(sdlc-detect *)" "Bash($PWD/bin/sdlc-validate *)" "Bash($PWD/bin/sdlc-controls *)" "Bash($PWD/bin/sdlc-gate *)" "Bash($PWD/bin/sdlc-findings *)" "Bash($PWD/bin/sdlc-detect *)" "Bash(git ls-remote *)"
 ```
 
 Then the lenient cases. Keep the default threshold. The exit code then only says whether every run passed every grader, so read the PASS% column: at least 67% meets the lenient rule.
 
 ```bash
-claude plugin eval . --tag lenient --scaffold --ablation none --no-publish --max-cost-usd 10 --allow-tools Write Edit "Bash(sdlc-validate *)" "Bash(sdlc-controls *)" "Bash(sdlc-gate *)" "Bash(sdlc-findings *)" "Bash(sdlc-detect *)" "Bash($PWD/bin/sdlc-validate *)" "Bash($PWD/bin/sdlc-controls *)" "Bash($PWD/bin/sdlc-gate *)" "Bash($PWD/bin/sdlc-findings *)" "Bash($PWD/bin/sdlc-detect *)" "Bash(git ls-remote *)"
+claude plugin eval . --judge-model sonnet --tag lenient --scaffold --ablation none --no-publish --max-cost-usd 10 --allow-tools Write Edit "Bash(sdlc-validate *)" "Bash(sdlc-controls *)" "Bash(sdlc-gate *)" "Bash(sdlc-findings *)" "Bash(sdlc-detect *)" "Bash($PWD/bin/sdlc-validate *)" "Bash($PWD/bin/sdlc-controls *)" "Bash($PWD/bin/sdlc-gate *)" "Bash($PWD/bin/sdlc-findings *)" "Bash($PWD/bin/sdlc-detect *)" "Bash(git ls-remote *)"
 ```
 
 - `--scaffold` runs each case's `scaffold.sh` as you. The scripts only write inside the eval workspace.

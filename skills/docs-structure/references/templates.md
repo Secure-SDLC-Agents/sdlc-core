@@ -11,7 +11,7 @@ phases:
   inception:
     status: in-progress
 versions:
-  sdlc: 0.1.0
+  sdlc: 0.2.0
 ```
 
 `versions.sdlc` is the version in the plugin's `plugin.json`.
@@ -33,7 +33,7 @@ phases:
   requirements:
     status: in-progress
 versions:
-  sdlc: 0.1.0
+  sdlc: 0.2.0
 ```
 
 - `date`: the `today` field of the `sdlc-gate` output.

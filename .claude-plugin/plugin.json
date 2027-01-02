@@ -1,7 +1,7 @@
 {
   "name": "sdlc",
   "displayName": "SDLC Agents: core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Links an application to SDLC Agents, keeps its lifecycle state, runs phase gates against the control catalog, and guards risky agent actions with hooks.",
   "author": {
     "name": "SDLC Agents maintainers"
