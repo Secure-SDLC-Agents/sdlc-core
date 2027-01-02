@@ -4,6 +4,8 @@ All notable changes to this plugin are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-02
+
 ### Fixed
 - `sdlc-gate`: a finding in `.sdlc/findings/sdlc.json` that is not core's own (its id does not start with `CORE-F-`) counts and can block like any other finding. Before, the file name alone kept it from blocking. The gate also warns about it.
 - `/sdlc:gate`: a job that calls `sdlc-guardrails` counts for the controls it enforces. The scanners run inside the called workflow, so the instructions to look for them in the application's own files led to "no CI job runs gitleaks".
@@ -80,5 +82,6 @@ All notable changes to this plugin are documented here. The format follows [Keep
 ### Removed
 - Template examples (example reviewer, checklist skill, review command, SARIF converter and its tests) and the template's `TEMPLATE-CHECKLIST.md`.
 
-[Unreleased]: https://github.com/Secure-SDLC-Agents/sdlc-core/compare/sdlc--v0.1.0...HEAD
+[Unreleased]: https://github.com/Secure-SDLC-Agents/sdlc-core/compare/sdlc--v0.2.0...HEAD
+[0.2.0]: https://github.com/Secure-SDLC-Agents/sdlc-core/releases/tag/sdlc--v0.2.0
 [0.1.0]: https://github.com/Secure-SDLC-Agents/sdlc-core/releases/tag/sdlc--v0.1.0
